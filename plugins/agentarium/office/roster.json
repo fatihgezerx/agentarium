@@ -146,9 +146,5 @@
         "analytics-engineer"
       ]
     }
-  ],
-  "run": {
-    "_note": "Tasks sent from the office run headless `claude -p` in your project folder.",
-    "permissionMode": "acceptEdits"
-  }
+  ]
 }

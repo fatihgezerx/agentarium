@@ -227,10 +227,7 @@ function buildDetail(key) {
     <dl><dt>${esc(t().role)}</dt><dd id="d-desc">…</dd><dt>${esc(t().model)}</dt><dd id="d-model">…</dd><dt>${esc(t().skinLook)}</dt><dd><select id="d-skin" class="inp"></select></dd></dl>
     <h4>${esc(t().skills)}</h4><div class="chips" id="d-skills"><span class="mut">…</span></div><div id="d-skillnote"></div>
     <h4>${esc(t().tools)}</h4><div class="chips" id="d-tools"></div>
-    <h4>${esc(t().giveTask)}</h4>
-    <form id="d-form"><textarea id="d-text" rows="2" maxlength="4000" placeholder="${esc(t().taskPh(nameOf(key)))}"></textarea><button class="go" id="d-go">${esc(t().send)}</button></form>
-    <div class="err" id="d-err"></div>
-    <h4>${esc(t().recent)}</h4><div id="d-runs"></div>`
+`
   $('d-skin').innerHTML = skinOptions(skinPrefs().agents?.[key] ?? '')
   $('d-skin').onchange = e => {
     const p = skinPrefs()
@@ -239,16 +236,6 @@ function buildDetail(key) {
     ensureWorld()
   }
   $('d-back').onclick = () => { select(null); goHome() }
-  $('d-form').onsubmit = async e => {
-    e.preventDefault()
-    const text = $('d-text').value.trim()
-    if (!text) return
-    $('d-err').textContent = ''
-    $('d-go').disabled = true
-    const ok = await sendTask(key, text, msg => { $('d-err').textContent = msg })
-    $('d-go').disabled = false
-    if (ok) $('d-text').value = ''
-  }
   info(key).then(i => {
     if (selected !== key) return
     renderRole(key, i)
@@ -494,62 +481,10 @@ function updateDetail() {
   $('d-break').textContent = `${t().inT} ${fmt(tk.in)} · ${t().outT} ${fmt(tk.out)} · ${t().cacheT} ${fmt(tk.cacheWrite)} / ${fmt(tk.cacheRead)} · ${usd(tk.usd)}`
   $('d-status').textContent = w ? t().stWork : t().stAwake
   $('d-status').className = `status${w ? ' work' : ' awake'}`
-  const runs = snap.runs.filter(r => r.agent === selected).slice(0, 4)
-  const html = runs.map(r => `<div class="run"><span class="st ${r.status}">${{ running: t().runRunning, done: t().runDone, error: t().runError }[r.status]}</span> · ${esc(r.task)}${r.text || r.code ? `<pre>${esc(errText(r.code, r.text))}</pre>` : ''}</div>`).join('') || `<span class="mut">${esc(t().none)}</span>`
-  if ($('d-runs').dataset.h !== html) { $('d-runs').innerHTML = html; $('d-runs').dataset.h = html }
 }
 
-// ---- tasks and the Lead prompt bar ----------------------------------------------
-
-async function sendTask(agent, text, onError) {
-  try {
-    const body = { agent, text, model: $('ask-model').value, effort: $('ask-effort').value, permission: $('ask-perm').value }
-    const r = await fetch('/api/task', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
-    if (!r.ok) { const j = await r.json().catch(() => ({}))
-      onError(errText(j.code, j.error) || t().httpErr(r.status)); return false }
-    return true
-  } catch { onError(t().noServer); return false }
-}
-
-let replyRun = null
-const phIndex = Math.floor(Math.random() * 3)
 const store = (k, v) => { try { v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v) } catch { /* storage blocked */ } }
 const saved = k => { try { return localStorage.getItem(k) ?? '' } catch { return '' } }
-function showReply(text) { $('reply-body').textContent = text; $('reply').hidden = false }
-
-$('ask').onsubmit = async e => {
-  e.preventDefault()
-  const input = $('ask-input')
-  const text = input.value.trim()
-  if (!text) return
-  const ok = await sendTask('lead', text, msg => showReply(msg))
-  if (ok) { input.value = ''; replyRun = 'wait' }
-}
-$('reply-x').onclick = () => { $('reply').hidden = true; replyRun = null }
-
-function renderReply() {
-  const last = snap.runs.find(r => r.agent === 'lead')
-  if (!last || replyRun === null) return
-  if (last.status === 'running') { showReply(t().leadBusy); replyRun = 'wait'; return }
-  if (replyRun !== last.id) { replyRun = last.id; showReply(last.status === 'error' ? errText(last.code, last.text) : last.text || t().emptyReply) }
-}
-
-// ---- model and effort for tasks sent from here -----------------------------------
-
-function fillSelects() {
-  const tx = t()
-  const model = $('ask-model'), effort = $('ask-effort'), perm = $('ask-perm')
-  const mv = model.value || saved('agentarium.model'), ev = effort.value || saved('agentarium.effort'), pv = perm.value || saved('agentarium.perm')
-  model.innerHTML = [['', tx.modelDefault], ['opus', 'Opus'], ['sonnet', 'Sonnet'], ['haiku', 'Haiku']].map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')
-  effort.innerHTML = [['', tx.effortDefault], ...Object.entries(tx.efforts)].map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')
-  perm.innerHTML = [['', tx.permDefault], ...Object.entries(tx.perms)].map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')
-  model.value = mv
-  effort.value = ev
-  perm.value = pv
-}
-$('ask-model').onchange = e => store('agentarium.model', e.target.value)
-$('ask-effort').onchange = e => store('agentarium.effort', e.target.value)
-$('ask-perm').onchange = e => store('agentarium.perm', e.target.value)
 
 // ---- panels ----------------------------------------------------------------
 
@@ -574,10 +509,8 @@ function renderPanels() {
   if (snap.setup.news.length) {
     $('hello').insertAdjacentHTML('beforeend', `<div class="banner">${esc(t().setupBanner(snap.setup.news.length))}<div class="row2"><button class="go" id="setup-open">${esc(t().setupOpen)}</button><button class="ghost" id="setup-skip">${esc(t().setupSkip)}</button></div></div>`)
   }
-  $('ask-input').placeholder = snap.canRun ? t().askPhs[phIndex] : t().askNoCwd
   if (view === 'settings') { renderRoomList(); renderDeptSkills(); renderSessions(); renderPacks(); renderFolders() }
   updateDetail()
-  renderReply()
 }
 
 // ---- data ------------------------------------------------------------------
@@ -795,7 +728,6 @@ document.addEventListener('click', async e => {
 
 function applyLanguage() {
   applyStatic()
-  fillSelects()
   renderSettingsSkills()
   for (const b of $('lang-seg').children) b.classList.toggle('on', b.dataset.lang === getLang())
   $('p-conn').textContent = t()[$('p-conn').classList.contains('ok') ? 'live' : snap ? 'offline' : 'connecting']
@@ -823,7 +755,6 @@ $('gear').onclick = async e => {
 $('s-back').onclick = leaveSettings
 for (const b of $('lang-seg').children) b.onclick = () => { setLang(b.dataset.lang); applyLanguage() }
 applyStatic()
-fillSelects()
 for (const b of $('lang-seg').children) b.classList.toggle('on', b.dataset.lang === getLang())
 $('p-conn').textContent = t().connecting
 

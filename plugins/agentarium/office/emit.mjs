@@ -23,8 +23,7 @@ process.stdin.setEncoding('utf8')
 process.stdin.on('data', c => { input += c })
 process.stdin.on('end', async () => {
   try {
-    // runs the office started itself say so, so they are counted as the CEO's work
-    const body = process.env.STUDIO_OFFICE_RUN ? JSON.stringify({ ...JSON.parse(input), office_run: process.env.STUDIO_OFFICE_RUN }) : input
+    const body = input
     const sent = await post(body)
     if (!sent && JSON.parse(input).hook_event_name === 'SessionStart') {
       spawn(process.execPath, [path.join(HERE, 'server.mjs')], { detached: true, stdio: 'ignore', windowsHide: true }).unref()

@@ -4,7 +4,6 @@ import http from 'node:http'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -133,7 +132,7 @@ function freshAgent(type) {
 function freshState() {
   const agents = {}
   for (const d of rooms()) for (const a of d.agents) agents[a] = freshAgent(a)
-  return { day: today(), lead: { ...freshAgent('lead'), dept: 'lobi' }, agents, feed: [], runs: [], cwd: '', model: '', bound: '', sessions: {}, officeRuns: { tokens: zero() } }
+  return { day: today(), lead: { ...freshAgent('lead'), dept: 'lobi' }, agents, feed: [], cwd: '', model: '', bound: '', sessions: {} }
 }
 
 let state = freshState()
@@ -142,9 +141,9 @@ try {
   if (saved.day === today()) state = { ...state, ...saved, agents: { ...state.agents, ...saved.agents } }
   // A restart cannot know who still works: show everyone resting until events say otherwise.
   for (const a of [state.lead, ...Object.values(state.agents)]) { a.status = 'idle'; a.running = 0 }
-  for (const r of state.runs ?? []) if (r.status === 'running') { r.status = 'error'; r.text = ''; r.code = 'restarted' }
 } catch { /* first run */ }
-state.sessions ??= {}; state.officeRuns ??= { tokens: zero() }; state.bound ??= ''
+state.sessions ??= {}; state.bound ??= ''
+delete state.runs; delete state.officeRuns // earlier versions could start tasks from the page
 projectCwd = state.cwd || ''
 
 const pending = [] // Agent tool calls waiting for their SubagentStart: { type, task }
@@ -238,17 +237,15 @@ function apply(e) {
   const ev = e.hook_event_name
   const sid = String(e.session_id ?? '')
   if (ev === 'OfficeBind') { if (sid) state.bound = sid; return true }
-  const run = e.office_run ? String(e.office_run) : '' // set by the office for `claude -p` runs it started
-  const own = sid && !run ? (state.sessions[sid] ??= { cwd: '', last: 0, tokens: zero() }) : null
+  const own = sid ? (state.sessions[sid] ??= { cwd: '', last: 0, tokens: zero() }) : null
   if (own) {
     if (e.cwd) own.cwd = String(e.cwd)
     own.last = Date.now()
     if (!state.bound && (ev === 'UserPromptSubmit' || ev === 'SessionStart')) state.bound = sid
   }
-  const ledger = run ? state.officeRuns : own
-  if (ledger && e.transcript_path && ev !== 'SubagentStop' && ev !== 'SessionStart') (ev === 'Stop' || ev === 'SessionEnd' ? ingest : ingestSoon)(e.transcript_path, ledger)
+  if (own && e.transcript_path && ev !== 'SubagentStop' && ev !== 'SessionStart') (ev === 'Stop' || ev === 'SessionEnd' ? ingest : ingestSoon)(e.transcript_path, own)
   if (ev === 'SessionEnd' && sid === state.bound) state.bound = '' // the next session to speak takes over
-  if (!run && sid !== state.bound) return !!own // someone else's session: tallied above, not drawn
+  if (sid !== state.bound) return !!own // someone else's session: tallied above, not drawn
 
   if (typeof e.cwd === 'string' && e.cwd) { if (e.cwd !== state.cwd) agentCache.t = 0; state.cwd = e.cwd; projectCwd = e.cwd }
   if (typeof e.model === 'string' && e.model) state.model = e.model
@@ -538,63 +535,6 @@ function editSkills({ scope, agent, dept, add, adds, remove, model }) {
   return applyNow(skillManifest())
 }
 
-// ---- tasks: a headless `claude -p` run in the project folder ---------------------
-
-const MAX_RUNS = 3
-let runCounter = Math.max(0, ...state.runs.map(r => r.id))
-
-const MODELS = new Set(['', 'opus', 'sonnet', 'haiku'])
-const EFFORTS = new Set(['', 'low', 'medium', 'high', 'xhigh', 'max'])
-const PERMS = new Set(['', 'plan', 'auto', 'acceptEdits', 'bypassPermissions']) // headless runs cannot ask, so manual and dontAsk are left out
-
-function startRun(agent, text, model = '', effort = '', permission = '') {
-  if (!state.cwd) throw Object.assign(new Error('No project folder known yet.'), { code: 'no-cwd' })
-  if (state.runs.filter(r => r.status === 'running').length >= MAX_RUNS) throw Object.assign(new Error('Too many tasks running.'), { code: 'too-many' })
-  const key = base(agent)
-  const prompt = key === 'lead'
-    ? text
-    : `Use the ${discoverAgents().get(key)?.plugin ? `${discoverAgents().get(key).plugin}:` : ''}${key} subagent to do the following task. Reply with a short summary of what was done.\n\n${text}`
-  const quote = v => (process.platform === 'win32' ? JSON.stringify(v) : v)
-  const args = ['-p', '--output-format', 'stream-json', '--verbose', '--permission-mode', PERMS.has(permission) && permission ? permission : roster.run?.permissionMode ?? 'acceptEdits']
-  const pluginDir = discoverAgents().get(key)?.pluginDir
-  if (pluginDir) args.push('--plugin-dir', quote(pluginDir)) // a plugin folder that is not installed still has to be loaded for the run
-  if (MODELS.has(model) && model) args.push('--model', model) // allow-listed: these reach a command line
-  if (EFFORTS.has(effort) && effort) args.push('--effort', effort)
-  const env = { ...process.env }
-  // The child is its own session: drop the variables that tie it to the one that started this server, keep the auth ones.
-  for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_PID']) delete env[k]
-  const run = { id: ++runCounter, agent: key, task: short(text), status: 'running', text: '', t0: Date.now(), t1: 0 }
-  state.runs.unshift(run)
-  state.runs.length = Math.min(state.runs.length, 30)
-  feed(`Task: ${run.task}`, key)
-  // The prompt goes in on stdin, never into a command line.
-  env.STUDIO_OFFICE_RUN = String(run.id)
-  const child = spawn('claude', args, { cwd: state.cwd, env, shell: process.platform === 'win32', windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
-  let buf = '', err = ''
-  const finish = (status, out) => {
-    if (run.status !== 'running') return
-    const isAuth = /authenticat|oauth|log ?in/i.test(String(out))
-    run.status = status; run.text = isAuth ? '' : String(out ?? '').slice(0, 4000); if (isAuth) run.code = 'auth'; run.t1 = Date.now(); schedule() }
-  child.stdout.on('data', c => {
-    buf += c
-    let i
-    while ((i = buf.indexOf('\n')) >= 0) {
-      const line = buf.slice(0, i); buf = buf.slice(i + 1)
-      try {
-        const o = JSON.parse(line)
-        if (o.type === 'result') finish(o.is_error ? 'error' : 'done', o.result)
-      } catch { /* not a json line */ }
-    }
-  })
-  child.stderr.on('data', c => { err = (err + c).slice(-600) })
-  child.on('error', e => finish('error', `Could not start claude: ${e.message}`))
-  child.on('close', code => finish(code === 0 ? 'done' : 'error', err || `claude exited with code ${code}`))
-  child.stdin.on('error', () => {})
-  child.stdin.end(prompt)
-  schedule()
-  return run
-}
-
 // ---- editing rooms, agents and their role texts --------------------------------------
 
 const COLOR = /^#[0-9a-fA-F]{6}$/
@@ -704,7 +644,7 @@ let saveTimer = null
 function snapshot() {
   const totals = zero()
   const lead = { ...state.lead, tokens: zero() }
-  for (const src of [state.sessions[state.bound]?.tokens, state.officeRuns.tokens]) for (const k of Object.keys(lead.tokens)) lead.tokens[k] += src?.[k] ?? 0
+  for (const k of Object.keys(lead.tokens)) lead.tokens[k] += state.sessions[state.bound]?.tokens?.[k] ?? 0
   for (const a of [lead, ...Object.values(state.agents)]) for (const k of Object.keys(totals)) totals[k] += a.tokens[k]
   const sessions = Object.entries(state.sessions).map(([id, v]) => ({ id, cwd: v.cwd, last: v.last, tokens: v.tokens.in + v.tokens.out + v.tokens.cacheWrite + v.tokens.cacheRead })).sort((x, y) => y.last - x.last)
   // Agents outside every room (built-in helpers like Explore) stay in the books but are not drawn.
@@ -713,7 +653,7 @@ function snapshot() {
   return {
     now: Date.now(), day: state.day, roster: { ...roster, departments: rooms() }, roles: studio.roles, agentFiles: agentNames(), folders: studio.agentDirs ?? [], canEditStudio: true,
     setup: { packs: detectPacks().map(k => ({ id: k.id, name: k.name, count: k.agents.length })), news: detectPacks().filter(k => !(studio.seenPacks ?? []).includes(k.id)).map(k => k.id) },
-    lead, sessions, bound: state.bound, agents, feed: state.feed, totals, runs: state.runs, cwd: state.cwd, canRun: !!state.cwd,
+    lead, sessions, bound: state.bound, agents, feed: state.feed, totals, cwd: state.cwd,
   }
 }
 
@@ -825,26 +765,6 @@ const server = http.createServer((req, res) => {
         if (!ok(add) || !ok(remove) || !okId(agent) || !okId(dept) || (adds !== undefined && !(Array.isArray(adds) && adds.every(ok)))) { res.writeHead(400).end(JSON.stringify({ code: 'bad' })); return }
         const m = await editSkills({ scope, agent, dept, add, adds, remove, model })
         res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ manifest: m }))
-      } catch (e) {
-        res.writeHead(409, { 'content-type': 'application/json' }).end(JSON.stringify({ error: e.message, code: e.code }))
-      }
-    })
-    return
-  }
-  if (req.method === 'POST' && url.pathname === '/api/task') {
-    // Only the office page itself may start work: JSON content type forces a CORS preflight for other sites,
-    // and the Origin must be this server.
-    const origin = req.headers.origin ?? ''
-    if (!/^application\/json/.test(req.headers['content-type'] ?? '') || !new RegExp(`^http://(127\\.0\\.0\\.1|localhost):${PORT}$`).test(origin)) { res.writeHead(403).end(); return }
-    let body = ''
-    req.on('data', c => { body += c; if (body.length > 20_000) req.destroy() })
-    req.on('end', () => {
-      try {
-        const { agent, text, model = '', effort = '', permission = '' } = JSON.parse(body)
-        const t = String(text ?? '').trim()
-        if (!t || t.length > 4000 || !/^[a-z0-9-]{1,60}$/.test(String(agent))) { res.writeHead(400).end(JSON.stringify({ error: 'Empty or too long.' })); return }
-        const run = startRun(agent, t, MODELS.has(model) ? model : '', EFFORTS.has(effort) ? effort : '', PERMS.has(permission) ? permission : '')
-        res.writeHead(202, { 'content-type': 'application/json' }).end(JSON.stringify({ id: run.id }))
       } catch (e) {
         res.writeHead(409, { 'content-type': 'application/json' }).end(JSON.stringify({ error: e.message, code: e.code }))
       }
