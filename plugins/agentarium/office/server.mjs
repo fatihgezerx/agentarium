@@ -17,7 +17,7 @@ try { if (!fs.existsSync(DATA_DIR) && fs.existsSync(OLD_DATA_DIR)) fs.renameSync
 const STATE_FILE = path.join(DATA_DIR, 'state.json')
 const STALE_MS = 10 * 60 * 1000
 const FEED_MAX = 80
-let projectCwd = '' // the followed session's folder: its own agents (.claude/agents) join the office
+let projectCwd = '' // the folder of the session being looked at: its own agents (.claude/agents) join the office, and it has its own rooms
 
 const today = () => new Date().toISOString().slice(0, 10)
 const base = type => String(type || '').split(':').pop()
@@ -31,6 +31,13 @@ const readJson = (file, fallback) => { try { return JSON.parse(fs.readFileSync(f
 const studio = readJson(STUDIO_FILE, {})
 studio.roles ??= { en: {}, tr: {} }
 studio.created ??= []
+studio.projects ??= {}
+const projKey = cwd => String(cwd ?? '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
+const legacy = { rooms: studio.rooms, seenPacks: studio.seenPacks, setupDone: studio.setupDone } // before 0.5 these were global
+delete studio.rooms; delete studio.seenPacks; delete studio.setupDone
+for (const k of ['rooms', 'seenPacks', 'setupDone']) {
+  Object.defineProperty(studio, k, { get: () => studio.projects[projKey(projectCwd)]?.[k], set: v => { (studio.projects[projKey(projectCwd)] ??= {})[k] = v }, enumerable: false })
+}
 const PALETTE = ['#3b82f6', '#f59e0b', '#a855f7', '#14b8a6', '#ec4899', '#22c55e', '#ef4444', '#6366f1']
 const prettyKey = key => key.split(/[-_]/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ')
 
@@ -129,39 +136,63 @@ function freshAgent(type) {
   return { type, dept: deptOf.get(type) ?? 'diger', status: 'idle', tool: '', task: '', since: 0, last: 0, runs: 0, running: 0, tokens: zero() }
 }
 
-function freshState() {
-  const agents = {}
-  for (const d of rooms()) for (const a of d.agents) agents[a] = freshAgent(a)
-  return { day: today(), lead: { ...freshAgent('lead'), dept: 'lobi' }, agents, feed: [], cwd: '', model: '', bound: '', sessions: {} }
+/** One office per Claude session: the CEO is the session itself, the agents are what it called in. */
+function office(o) {
+  o.cwd ??= ''; o.last ??= 0; o.ended ??= 0; o.model ??= ''
+  o.tokens ??= zero()
+  o.lead = { ...freshAgent('lead'), ...(o.lead ?? {}), dept: 'lobi' }
+  o.agents ??= {}; o.feed ??= []; o.pending ??= [] // pending: Agent tool calls waiting for their SubagentStart
+  return o
 }
 
-let state = freshState()
+let state = { day: today(), sessions: {} }
 try {
   const saved = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'))
-  if (saved.day === today()) state = { ...state, ...saved, agents: { ...state.agents, ...saved.agents } }
-  // A restart cannot know who still works: show everyone resting until events say otherwise.
-  for (const a of [state.lead, ...Object.values(state.agents)]) { a.status = 'idle'; a.running = 0 }
+  if (saved.day === today()) {
+    state.sessions = saved.sessions ?? {}
+    const old = saved.bound && state.sessions[saved.bound] // before 0.5 one office followed one session
+    if (old && saved.agents) Object.assign(old, { lead: saved.lead, agents: saved.agents, feed: saved.feed, model: saved.model })
+  }
 } catch { /* first run */ }
-state.sessions ??= {}; state.bound ??= ''
-delete state.runs; delete state.officeRuns // earlier versions could start tasks from the page
-projectCwd = state.cwd || ''
+for (const o of Object.values(state.sessions)) {
+  office(o)
+  // A restart cannot know who still works: show everyone resting until events say otherwise.
+  for (const a of [o.lead, ...Object.values(o.agents)]) { a.status = 'idle'; a.running = 0 }
+}
+if (legacy.rooms || legacy.seenPacks) { // the old global layout goes to the folder it was built in
+  const from = JSON.parse(fs.existsSync(STATE_FILE) ? fs.readFileSync(STATE_FILE, 'utf8') : '{}').cwd ?? ''
+  studio.projects[projKey(from)] ??= { rooms: legacy.rooms, seenPacks: legacy.seenPacks, setupDone: legacy.setupDone }
+  saveStudio()
+}
 
-const pending = [] // Agent tool calls waiting for their SubagentStart: { type, task }
 const instances = new Map() // agent_id -> type
 const offsets = new Map() // transcript path -> { pos, seen:Set }
 
+const ACTIVE_MS = 12 * 3600_000
 function rollDay() {
-  if (state.day !== today()) { const bound = state.bound; state = freshState(); state.bound = bound } // the followed session carries over midnight
+  if (state.day === today()) return
+  state.day = today() // a session that runs past midnight keeps its tab; its day's numbers start over
+  for (const [id, o] of Object.entries(state.sessions)) {
+    if (Date.now() - o.last > 2 * 86400_000) { delete state.sessions[id]; continue }
+    Object.assign(o, { tokens: zero(), agents: {}, feed: [] }); office(o)
+  }
 }
 
-function agentFor(type) {
+function agentFor(o, type) {
   const key = base(type)
-  return (state.agents[key] ??= freshAgent(key))
+  return (o.agents[key] ??= freshAgent(key))
 }
 
-function feed(text, who) {
-  state.feed.unshift({ t: Date.now(), who, text })
-  state.feed.length = Math.min(state.feed.length, FEED_MAX)
+function feed(o, text, who) {
+  o.feed.unshift({ t: Date.now(), who, text })
+  o.feed.length = Math.min(o.feed.length, FEED_MAX)
+}
+
+/** Point the rooms, agents and skills at the project of this session. */
+function view(sid) {
+  const cwd = state.sessions[sid]?.cwd ?? ''
+  if (cwd !== projectCwd) { projectCwd = cwd; agentCache.t = 0; catalogCache.t = 0; infoCache.clear() }
+  indexRooms()
 }
 
 // ---- tokens ----------------------------------------------------------------
@@ -228,75 +259,68 @@ function work(a, tool = '') {
 
 function rest(a) { a.status = 'idle'; a.tool = ''; a.last = Date.now() }
 
-/**
- * Hooks fire in every Claude session on this machine. The office follows one of them (the CEO) and the
- * tasks it started itself; every other session only keeps its own tally, so it can be picked later.
- */
+/** Hooks fire in every Claude session on this machine; each session has its own office. */
 function apply(e) {
   rollDay()
   const ev = e.hook_event_name
   const sid = String(e.session_id ?? '')
-  if (ev === 'OfficeBind') { if (sid) state.bound = sid; return true }
-  const own = sid ? (state.sessions[sid] ??= { cwd: '', last: 0, tokens: zero() }) : null
-  if (own) {
-    if (e.cwd) own.cwd = String(e.cwd)
-    own.last = Date.now()
-    if (!state.bound && (ev === 'UserPromptSubmit' || ev === 'SessionStart')) state.bound = sid
-  }
-  if (own && e.transcript_path && ev !== 'SubagentStop' && ev !== 'SessionStart') (ev === 'Stop' || ev === 'SessionEnd' ? ingest : ingestSoon)(e.transcript_path, own)
-  if (ev === 'SessionEnd' && sid === state.bound) state.bound = '' // the next session to speak takes over
-  if (sid !== state.bound) return !!own // someone else's session: tallied above, not drawn
-
-  if (typeof e.cwd === 'string' && e.cwd) { if (e.cwd !== state.cwd) agentCache.t = 0; state.cwd = e.cwd; projectCwd = e.cwd }
-  if (typeof e.model === 'string' && e.model) state.model = e.model
-  const sub = e.agent_type ? agentFor(e.agent_type) : null
+  if (!sid) return false
+  const o = office(state.sessions[sid] ??= {})
+  if (typeof e.cwd === 'string' && e.cwd) o.cwd = e.cwd
+  if (typeof e.model === 'string' && e.model) o.model = e.model
+  o.last = Date.now()
+  o.ended = 0
+  if (ev === 'OfficeBind') return true
+  if (e.transcript_path && ev !== 'SubagentStop' && ev !== 'SessionStart') (ev === 'Stop' || ev === 'SessionEnd' ? ingest : ingestSoon)(e.transcript_path, o)
+  const sub = e.agent_type ? agentFor(o, e.agent_type) : null
   switch (ev) {
     case 'SessionStart':
-      rest(state.lead)
-      feed('Oturum başladı', 'lead')
+      rest(o.lead)
+      feed(o, 'Oturum başladı', 'lead')
       break
     case 'UserPromptSubmit':
-      work(state.lead, 'istek')
-      feed('Yeni istek', 'lead')
+      work(o.lead, 'istek')
+      feed(o, 'Yeni istek', 'lead')
       break
     case 'PreToolUse': {
       const tool = e.tool_name
       const label = `${tool} ${targetOf(e.tool_input)}`.trim()
       if ((tool === 'Task' || tool === 'Agent') && e.tool_input?.subagent_type) {
-        pending.push({ type: base(e.tool_input.subagent_type), task: short(e.tool_input.description) })
-        if (pending.length > 50) pending.shift()
+        o.pending.push({ type: base(e.tool_input.subagent_type), task: short(e.tool_input.description) })
+        if (o.pending.length > 50) o.pending.shift()
       }
       if (sub) work(sub, label)
-      else work(state.lead, label)
+      else work(o.lead, label)
       break
     }
     case 'SubagentStart': {
       const type = base(e.agent_type)
       instances.set(e.agent_id, type)
-      const a = agentFor(type)
-      const at = pending.findIndex(p => p.type === type)
-      const task = at >= 0 ? pending.splice(at, 1)[0].task : ''
+      const a = agentFor(o, type)
+      const at = o.pending.findIndex(p => p.type === type)
+      const task = at >= 0 ? o.pending.splice(at, 1)[0].task : ''
       a.running++
       a.runs++
       a.task = task
       work(a, 'başladı')
-      feed(task ? `Göreve başladı: ${task}` : 'Göreve başladı', type)
+      feed(o, task ? `Göreve başladı: ${task}` : 'Göreve başladı', type)
       break
     }
     case 'SubagentStop': {
       const type = instances.get(e.agent_id) ?? base(e.agent_type)
       instances.delete(e.agent_id)
-      const a = agentFor(type)
+      const a = agentFor(o, type)
       a.running = Math.max(0, a.running - 1)
       ingest(e.agent_transcript_path, a)
       if (a.running === 0) rest(a)
-      feed('Görevi bitirdi', type)
+      feed(o, 'Görevi bitirdi', type)
       break
     }
     case 'Stop':
     case 'SessionEnd':
-      rest(state.lead)
-      if (ev === 'Stop') feed('Yanıt verdi', 'lead')
+      rest(o.lead)
+      if (ev === 'Stop') feed(o, 'Yanıt verdi', 'lead')
+      else o.ended = Date.now() // the office closes with its session
       break
     default:
       return false
@@ -307,7 +331,7 @@ function apply(e) {
 // Something that never reported back (crash, closed window) must not work forever.
 setInterval(() => {
   let changed = false
-  for (const a of [state.lead, ...Object.values(state.agents)]) {
+  for (const o of Object.values(state.sessions)) for (const a of [o.lead, ...Object.values(o.agents)]) {
     if (a.status === 'working' && Date.now() - a.last > STALE_MS) { rest(a); a.running = 0; changed = true }
   }
   if (changed) schedule()
@@ -340,11 +364,11 @@ function frontmatter(file) {
 }
 
 const infoCache = new Map()
-function agentInfo(type) {
+function agentInfo(type, sid = '') {
   if (infoCache.has(type)) return infoCache.get(type)
   let info
   if (type === 'lead') {
-    info = { type, model: state.model || 'session model', tools: [], skills: [], description: 'The main Claude Code session: the one you talk to. It plans and hands work to the specialists.' }
+    info = { type, model: state.sessions[sid]?.model || 'session model', tools: [], skills: [], description: 'The main Claude Code session: the one you talk to. It plans and hands work to the specialists.' }
   } else {
     const found = discoverAgents().get(type)
     const fm = found ? frontmatter(found.file) : {}
@@ -637,31 +661,36 @@ function setDescription(key, text) {
 
 // ---- stream + persistence -------------------------------------------------
 
-const clients = new Set()
+const clients = new Map() // response -> the session it watches
 let timer = null
 let saveTimer = null
 
-function snapshot() {
+const sum = t => t.in + t.out + t.cacheWrite + t.cacheRead
+const alive = () => Object.entries(state.sessions).filter(([, o]) => !o.ended && Date.now() - o.last < ACTIVE_MS).sort((a, b) => b[1].last - a[1].last)
+
+function snapshot(want) {
+  const list = alive()
+  const sid = list.some(([id]) => id === want) ? want : list[0]?.[0] ?? ''
+  view(sid)
+  const o = sid ? state.sessions[sid] : office({})
   const totals = zero()
-  const lead = { ...state.lead, tokens: zero() }
-  for (const k of Object.keys(lead.tokens)) lead.tokens[k] += state.sessions[state.bound]?.tokens?.[k] ?? 0
-  for (const a of [lead, ...Object.values(state.agents)]) for (const k of Object.keys(totals)) totals[k] += a.tokens[k]
-  const sessions = Object.entries(state.sessions).map(([id, v]) => ({ id, cwd: v.cwd, last: v.last, tokens: v.tokens.in + v.tokens.out + v.tokens.cacheWrite + v.tokens.cacheRead })).sort((x, y) => y.last - x.last)
+  const lead = { ...o.lead, tokens: { ...o.tokens } }
   // Agents outside every room (built-in helpers like Explore) stay in the books but are not drawn.
   const agents = {}
-  for (const key of new Set(rooms().flatMap(d => d.agents))) { const a = agentFor(key); a.dept = deptOf.get(key) ?? 'diger'; agents[key] = a }
+  for (const key of new Set(rooms().flatMap(d => d.agents))) { const a = agentFor(o, key); a.dept = deptOf.get(key) ?? 'diger'; agents[key] = a }
+  for (const a of [lead, ...Object.values(o.agents)]) for (const k of Object.keys(totals)) totals[k] += a.tokens[k]
+  const sessions = list.map(([id, v]) => ({ id, cwd: v.cwd, last: v.last, tokens: sum(v.tokens), working: [v.lead, ...Object.values(v.agents)].filter(a => a.status === 'working').length }))
   return {
     now: Date.now(), day: state.day, roster: { ...roster, departments: rooms() }, roles: studio.roles, agentFiles: agentNames(), folders: studio.agentDirs ?? [], canEditStudio: true,
     setup: { packs: detectPacks().map(k => ({ id: k.id, name: k.name, count: k.agents.length })), news: detectPacks().filter(k => !(studio.seenPacks ?? []).includes(k.id)).map(k => k.id) },
-    lead, sessions, bound: state.bound, agents, feed: state.feed, totals, cwd: state.cwd,
+    lead, sessions, session: sid, agents, feed: o.feed, totals, cwd: o.cwd,
   }
 }
 
 function schedule() {
   if (!timer) timer = setTimeout(() => {
     timer = null
-    const data = `data: ${JSON.stringify(snapshot())}\n\n`
-    for (const c of clients) c.write(data)
+    for (const [c, sid] of clients) c.write(`data: ${JSON.stringify(snapshot(sid))}\n\n`)
   }, 120)
   if (!saveTimer) saveTimer = setTimeout(() => {
     saveTimer = null
@@ -703,17 +732,19 @@ const server = http.createServer((req, res) => {
     return
   }
   if (url.pathname === '/api/ping') { res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}'); return }
-  if (url.pathname === '/api/state') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(snapshot())); return }
+  const asked = url.searchParams.get('s') ?? ''
+  if (url.pathname === '/api/state') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(snapshot(asked))); return }
   if (url.pathname === '/api/stream') {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' })
-    res.write(`data: ${JSON.stringify(snapshot())}\n\n`)
-    clients.add(res)
+    res.write(`data: ${JSON.stringify(snapshot(asked))}\n\n`)
+    clients.set(res, asked)
     req.on('close', () => clients.delete(res))
     return
   }
   if (url.pathname.startsWith('/api/agent/')) {
     const type = decodeURIComponent(url.pathname.slice('/api/agent/'.length))
-    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(agentInfo(/^[a-z0-9-]{1,60}$/.test(type) ? type : 'lead')))
+    view(asked)
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(agentInfo(/^[a-z0-9-]{1,60}$/.test(type) ? type : 'lead', asked)))
     return
   }
   if (url.pathname === '/api/studio' && req.method === 'POST') {
@@ -723,7 +754,8 @@ const server = http.createServer((req, res) => {
     req.on('data', c => { body += c; if (body.length > 20_000) req.destroy() })
     req.on('end', async () => {
       try {
-        const { op, ...rest } = JSON.parse(body)
+        const { op, session, ...rest } = JSON.parse(body)
+        view(String(session ?? ''))
         await studioOp(String(op), rest)
         res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}')
       } catch (e) {
@@ -732,23 +764,8 @@ const server = http.createServer((req, res) => {
     })
     return
   }
-  if (url.pathname === '/api/bind' && req.method === 'POST') {
-    const origin = req.headers.origin ?? ''
-    if (!/^application\/json/.test(req.headers['content-type'] ?? '') || !new RegExp(`^http://(127\\.0\\.0\\.1|localhost):${PORT}$`).test(origin)) { res.writeHead(403).end(); return }
-    let body = ''
-    req.on('data', c => { body += c; if (body.length > 2_000) req.destroy() })
-    req.on('end', () => {
-      try {
-        const { session } = JSON.parse(body)
-        if (typeof session !== 'string' || !state.sessions[session]) { res.writeHead(400).end(); return }
-        state.bound = session
-        schedule()
-        res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}')
-      } catch { res.writeHead(400).end() }
-    })
-    return
-  }
   if (url.pathname === '/api/skills' && req.method === 'GET') {
+    view(asked)
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ canEdit: canEditAny(), catalog: skillCatalog(), manifest: skillManifest() }))
     return
   }
@@ -759,7 +776,8 @@ const server = http.createServer((req, res) => {
     req.on('data', c => { body += c; if (body.length > 12_000) req.destroy() })
     req.on('end', async () => {
       try {
-        const { scope, agent, dept, add, adds, remove, model } = JSON.parse(body)
+        const { scope, agent, dept, add, adds, remove, model, session } = JSON.parse(body)
+        view(String(session ?? ''))
         const ok = v => v === undefined || (typeof v === 'string' && SKILL_NAME.test(v))
         const okId = v => v === undefined || (typeof v === 'string' && /^[a-z0-9-]{1,60}$/.test(v))
         if (!ok(add) || !ok(remove) || !okId(agent) || !okId(dept) || (adds !== undefined && !(Array.isArray(adds) && adds.every(ok)))) { res.writeHead(400).end(JSON.stringify({ code: 'bad' })); return }

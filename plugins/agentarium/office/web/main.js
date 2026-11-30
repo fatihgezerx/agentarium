@@ -208,7 +208,7 @@ function select(key, flyTo) {
 
 function info(key) {
   if (!infoCache.has(key) || key === 'lead') {
-    infoCache.set(key, fetch(`/api/agent/${encodeURIComponent(key)}`).then(r => r.json()).catch(() => ({ skills: [], tools: [], model: '?', description: '' })))
+    infoCache.set(key, fetch(`/api/agent/${encodeURIComponent(key)}?s=${encodeURIComponent(curSid)}`).then(r => r.json()).catch(() => ({ skills: [], tools: [], model: '?', description: '' })))
   }
   return infoCache.get(key)
 }
@@ -250,12 +250,12 @@ function buildDetail(key) {
 
 let skillData = null
 async function loadSkills(force) {
-  if (!skillData || force) skillData = await fetch('/api/skills').then(r => r.json()).catch(() => ({ canEdit: false, catalog: [], manifest: { global: [], agents: {} } }))
+  if (!skillData || force) skillData = await fetch(`/api/skills?s=${encodeURIComponent(curSid)}`).then(r => r.json()).catch(() => ({ canEdit: false, catalog: [], manifest: { global: [], agents: {} } }))
   return skillData
 }
 
 async function editSkill(body) {
-  const r = await fetch('/api/skills', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  const r = await fetch('/api/skills', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, session: curSid }) })
   const j = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error(errText(j.code, j.error) || t().skillErr)
   skillData.manifest = j.manifest
@@ -278,23 +278,10 @@ async function renderSkills(key, i) {
   if (key !== 'lead' && !i.editable) $('d-skillnote').textContent = t().readOnlyAgent
 }
 
-function renderSessions() {
-  const sel = $('session-sel')
-  if (!snap || !sel || document.activeElement === sel) return
-  const folder = c => (c ? c.split(/[\\/]/).filter(Boolean).pop() : '?')
-  const time = ms => new Date(ms).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
-  sel.innerHTML = snap.sessions.map(x => `<option value="${esc(x.id)}">${esc(folder(x.cwd))} · ${time(x.last)} · ${fmt(x.tokens)}</option>`).join('')
-  sel.value = snap.bound
-}
-$('session-sel').onchange = async e => {
-  await fetch('/api/bind', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ session: e.target.value }) })
-}
-
 function renderSettingsSkills() {
   renderSkinSelects()
   renderFolders()
   renderPacks()
-  renderSessions()
   renderGlobalSkills()
   renderDeptSkills()
   renderRoomList()
@@ -509,20 +496,47 @@ function renderPanels() {
   if (snap.setup.news.length) {
     $('hello').insertAdjacentHTML('beforeend', `<div class="banner">${esc(t().setupBanner(snap.setup.news.length))}<div class="row2"><button class="go" id="setup-open">${esc(t().setupOpen)}</button><button class="ghost" id="setup-skip">${esc(t().setupSkip)}</button></div></div>`)
   }
-  if (view === 'settings') { renderRoomList(); renderDeptSkills(); renderSessions(); renderPacks(); renderFolders() }
+  if (view === 'settings') { renderRoomList(); renderDeptSkills(); renderPacks(); renderFolders() }
   updateDetail()
 }
 
 // ---- data ------------------------------------------------------------------
 
+let curSid = '' // the session whose office is on screen
+let es = null
+const folderOf = c => (c ? c.split(/[\\/]/).filter(Boolean).pop() : '?')
+
+function renderTabs() {
+  const seen = new Map()
+  $('tabs').innerHTML = snap.sessions.map(x => {
+    const name = folderOf(x.cwd)
+    const n = (seen.set(name, (seen.get(name) ?? 0) + 1), seen.get(name))
+    return `<button data-sid="${esc(x.id)}" class="${x.id === curSid ? 'on' : ''}" title="${esc(t().tabTip(x.cwd, x.working))}">${x.working ? '<i></i>' : ''}${esc(name)}${n > 1 ? ` ${n}` : ''}</button>`
+  }).join('')
+}
+$('tabs').onclick = e => {
+  const id = e.target.closest?.('button')?.dataset.sid
+  if (id && id !== curSid) switchSession(id)
+}
+function switchSession(id) {
+  curSid = id
+  store('agentarium.session', id)
+  infoCache.clear(); skillData = null
+  if (selected) { select(null); goHome() }
+  connect()
+}
+
 function onSnap(s) {
+  if (s.session !== curSid) { switchSession(s.session); return } // the office we asked for is gone: follow the one the server picked
   snap = s
   ensureWorld()
   renderPanels()
+  renderTabs()
 }
 
 function connect() {
-  const es = new EventSource('/api/stream')
+  es?.close()
+  es = new EventSource(`/api/stream?s=${encodeURIComponent(curSid)}`)
   es.onopen = () => { $('p-conn').textContent = t().live; $('p-conn').className = 'pill conn ok' }
   es.onmessage = e => onSnap(JSON.parse(e.data))
   es.onerror = () => { $('p-conn').textContent = t().offline; $('p-conn').className = 'pill conn bad' }
@@ -586,7 +600,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && document.activeElem
 // ---- rooms, agents and role texts: editing -----------------------------------------------
 
 async function studioOp(body) {
-  const r = await fetch('/api/studio', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  const r = await fetch('/api/studio', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, session: curSid }) })
   const j = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error({ both: t().bothReq, slug: t().slugErr, exists: t().existsErr, folder: t().folderErr }[j.code] ?? errText(j.code, j.error) ?? t().createErr)
 }
@@ -818,5 +832,6 @@ function resize() {
 addEventListener('resize', resize)
 resize()
 await loadSkinPack()
+curSid = saved('agentarium.session')
 connect()
 requestAnimationFrame(frame)

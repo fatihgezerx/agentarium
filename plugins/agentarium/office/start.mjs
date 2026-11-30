@@ -24,7 +24,7 @@ if (session && (await up())) {
   await new Promise(resolve => {
     const req = http.request({ host: '127.0.0.1', port: PORT, path: '/event', method: 'POST', headers: { 'content-type': 'application/json' }, timeout: 800 }, res => { res.resume(); resolve() })
     req.on('error', resolve)
-    req.end(JSON.stringify({ hook_event_name: 'OfficeBind', session_id: session }))
+    req.end(JSON.stringify({ hook_event_name: 'OfficeBind', session_id: session, cwd: process.cwd() }))
   })
 }
 console.log((await up()) ? `Agentarium: http://127.0.0.1:${PORT}` : 'Agentarium failed to start')

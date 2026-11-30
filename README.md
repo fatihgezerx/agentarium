@@ -6,10 +6,10 @@ Everything runs on your own computer. Nothing is sent anywhere.
 
 ## What it does
 
-- **Live 3D view.** Rooms for departments, a lobby for the CEO (your main Claude Code session), fish and bubbles around the tank. Click a character to fly the camera to it and read its role, model, skills and tools.
-- **Real data.** Plugin hooks report what Claude Code is doing: which agent works, on what, and how many tokens it used. The office follows one session (you pick which) so other sessions on your machine do not pollute the numbers.
+- **Live 3D view.** Rooms for departments, a lobby for the CEO (the session), fish and bubbles around the tank. Click a character to fly the camera to it and read its role, model, skills and tools.
+- **Real data.** Plugin hooks report what Claude Code is doing: which agent works, on what, and how many tokens it used. Every Claude Code session is its own office: the CEO is the session itself, the agents are the ones it called in. Open sessions show as tabs at the top, and each has its own numbers.
 - **Skills and models.** Hand a skill to one agent, a whole room, or every agent, filtered by the plugin it comes from. Change an agent's model and keep the pack's recommended one marked.
-- **Setup.** Agentarium finds the agents on your machine (your own, the project's, installed plugins, folders you add) and builds rooms for the packs you tick. It recognises the Claude Code Game Studios team and keeps its departments.
+- **Setup.** Agentarium finds the agents on your machine (your own, the project's, installed plugins, folders you add) and builds rooms for the packs you tick. Rooms are kept per project folder, so a game and a mobile app can have different offices. It recognises the Claude Code Game Studios team and keeps its departments.
 - **Rooms, colors, titles.** Add rooms, rename them in two languages, pick colors, move agents, create new agents. English and Turkish built in.
 
 ## Characters
@@ -27,7 +27,7 @@ claude plugin install agentarium@agentarium
 
 Or from a local clone: `claude plugin marketplace add C:\path\to\agentarium`.
 
-Open it with `/agentarium:open` in a Claude Code session. That starts the local server and prints the address (`http://127.0.0.1:8797`), and makes that session the one the aquarium follows. The server also starts by itself when a session begins.
+Open it with `/agentarium:open` in a Claude Code session. That starts the local server and prints the address (`http://127.0.0.1:8797`), and opens that session's tab. The server also starts by itself when a session begins.
 
 Requirements: Claude Code and Node 18 or newer.
 
@@ -36,7 +36,7 @@ Requirements: Claude Code and Node 18 or newer.
 - `hooks/hooks.json` forwards Claude Code hook events (session, prompt, tool use, sub-agent start and stop) to a small Node server on `127.0.0.1`.
 - The server reads the session transcripts only to count tokens (once per message, no message text is stored) and serves the page.
 - The page is plain ES modules with a bundled copy of three.js. No build step, no CDN.
-- Your settings (rooms, skills, models, followed session, folders) live in `~/.claude/agentarium/`. Skills and models are written into the `skills:` and `model:` lines of agent files you are allowed to edit; plugin cache copies are never touched.
+- Your settings (rooms per project, skills, models, folders) live in `~/.claude/agentarium/`. Skills and models are written into the `skills:` and `model:` lines of agent files you are allowed to edit; plugin cache copies are never touched.
 
 ## Privacy and safety
 
