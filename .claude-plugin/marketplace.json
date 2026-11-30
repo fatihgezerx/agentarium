@@ -6,7 +6,7 @@
     {
       "name": "agentarium",
       "source": "./plugins/agentarium",
-      "description": "A glass tank with a penguin for every agent: who works, who naps, tokens and cost, tasks, skills and models. Runs fully local."
+      "description": "A glass tank with a character at a desk for every agent: who works, who naps, tokens and cost, tasks, skills and models. Runs fully local."
     }
   ]
 }

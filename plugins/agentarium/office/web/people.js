@@ -1,5 +1,5 @@
 // Characters at their desks. A "skin" builds the body; this file adds the chair, the glow ring, the
-// sleepy z's and the typing/napping pose that every skin shares. The built-in skin is a chubby penguin.
+// sleepy z's and the typing/napping pose that every skin shares. The built-in skin is a plain round blob in the room's colour.
 // More skins (any .js file in ~/.claude/agentarium/skins/) register themselves with registerSkin().
 import * as THREE from 'three'
 import { box, std, tint } from './props.js'
@@ -121,85 +121,56 @@ export const skins = new Map()
 export const registerSkin = skin => { skins.set(skin.id, skin) }
 export const skinList = () => [...skins.values()]
 
-const shared = {}
-const penguin = {
-  id: 'penguin',
-  name: { en: 'Penguin', tr: 'Penguen' },
-  build({ root }) {
-    const soft = cmat
-    const dark = soft('#2a3145'), white = soft('#fbfbf8', 0.7), orange = soft('#ffa53a', 0.5)
-    const eyeM = (shared.eyeM ??= flatStd('#10131c', 0.15)), iris = (shared.iris ??= flatStd('#4a2a22', 0.2))
-    const shineM = flat('#ffffff'), blushM = flat('#ff9db1', { transparent: true, opacity: 0.65, depthWrite: false })
+const blob = {
+  id: 'blob',
+  name: { en: 'Blob', tr: 'Yumak' },
+  build({ root, color }) {
+    const body = cmat(tint(color, 0.35), 0.6), belly = cmat('#fbfaf5', 0.7), eye = cmat('#10131c', 0.15, 0)
+    for (const s of [-1, 1]) root.add(ball(0.09, body, s * 0.13, 0.5, -0.32, 1.1, 0.4, 1.5)) // feet
 
-    // feet stick out front, tail behind
-    for (const s of [-1, 1]) root.add(ball(0.12, orange, s * 0.15, 0.5, -0.32, 1.15, 0.32, 1.7))
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.22, 10), dark)
-    tail.rotation.x = Math.PI / 2 + 0.4
-    tail.position.set(0, 0.56, 0.34)
-    tail.castShadow = true
-    root.add(tail)
-
-    // body: one big round blob, a large white belly in front
     const torso = new THREE.Group()
     torso.position.set(0, 0.5, 0)
-    torso.add(ball(0.34, dark, 0, 0.3, 0.02, 1.02, 1.08, 0.96))
-    torso.add(ball(0.3, white, 0, 0.27, -0.12, 0.92, 1.12, 0.7))
+    torso.add(ball(0.32, body, 0, 0.28, 0, 1.05, 1.1, 0.95))
+    torso.add(ball(0.24, belly, 0, 0.25, -0.12, 0.9, 1.05, 0.6))
 
     const head = new THREE.Group()
     head.position.set(0, 0.6, 0)
-    head.add(ball(0.31, dark, 0, 0.2, 0, 1.18, 0.96, 1)) // wide head, merged into the body
-    for (const s of [-1, 1]) head.add(ball(0.16, white, s * 0.11, 0.13, -0.18, 1, 0.95, 0.66)) // white cheeks
-    head.add(ball(0.12, white, 0, 0.08, -0.22, 1.5, 0.8, 0.66))
-    head.add(ball(0.06, orange, 0, 0.115, -0.335, 1.5, 0.7, 1), ball(0.045, orange, 0, 0.085, -0.325, 1.4, 0.55, 0.9)) // flat beak
+    head.add(ball(0.3, body, 0, 0.2, 0, 1.15, 0.95, 1))
+    const eyeOpen = new THREE.Group()
     for (const s of [-1, 1]) {
-      const blush = new THREE.Mesh(new THREE.CircleGeometry(0.05, 18), blushM)
-      blush.position.set(s * 0.215, 0.075, -0.24)
-      blush.rotation.y = s * -0.6
-      head.add(blush)
+      eyeOpen.add(ball(0.05, eye, s * 0.11, 0.22, -0.27, 1, 1.25, 0.5))
+      const sh = ball(0.016, flat('#ffffff'), s * 0.11 - 0.012, 0.245, -0.3)
+      sh.castShadow = false
+      eyeOpen.add(sh)
     }
-    const eyeOpen = new THREE.Group(), eyeShut = new THREE.Group()
+    const eyeShut = new THREE.Group()
     for (const s of [-1, 1]) {
-      const x = s * 0.115
-      eyeOpen.add(ball(0.075, iris, x, 0.2, -0.265, 1, 1.12, 0.55))
-      eyeOpen.add(ball(0.045, eyeM, x, 0.2, -0.292, 1, 1.1, 0.5))
-      const shine = ball(0.022, shineM, x - s * 0.02, 0.232, -0.315)
-      const shine2 = ball(0.011, shineM, x + s * 0.025, 0.17, -0.318)
-      shine.castShadow = shine2.castShadow = false
-      eyeOpen.add(shine, shine2)
-      const lid = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.008, 6, 14, Math.PI), eyeM)
-      lid.position.set(x, 0.19, -0.29)
+      const lid = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.009, 6, 14, Math.PI), eye)
+      lid.position.set(s * 0.11, 0.21, -0.28)
       lid.rotation.z = Math.PI
       eyeShut.add(lid)
     }
-    head.add(eyeOpen, eyeShut)
-    for (let i = 0; i < 3; i++) { // little feather tuft
-      const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.14, 8), dark)
-      tuft.position.set((i - 1) * 0.05, 0.5, -0.03)
-      tuft.rotation.z = (i - 1) * -0.4
-      head.add(tuft)
-    }
+    const smile = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.009, 6, 14, Math.PI), eye)
+    smile.position.set(0, 0.13, -0.285)
+    smile.rotation.z = Math.PI
+    smile.rotation.x = -0.15
+    head.add(eyeOpen, eyeShut, smile)
+    for (const s of [-1, 1]) head.add(ball(0.045, flat('#ff9db1', { transparent: true, opacity: 0.6, depthWrite: false }), s * 0.2, 0.14, -0.24, 1, 0.7, 0.3))
     torso.add(head)
 
-    const flipper = side => arm(torso, side,
-      new THREE.Group().add(ball(0.1, dark, side * 0.04, -0.15, 0, 0.55, 1.75, 0.9), ball(0.07, white, side * -0.002, -0.17, -0.025, 0.4, 1.5, 0.5)),
-      ball(0.05, dark, 0, -0.02, 0, 0.9, 1.3, 0.8), 0.33, 0.5, -0.04)
-    const arms = [-1, 1].map(flipper)
+    const nub = side => arm(torso, side, new THREE.Group().add(ball(0.08, body, side * 0.02, -0.12, 0, 0.6, 1.6, 0.8)), ball(0.05, body, 0, -0.02, 0, 0.9, 1.2, 0.8), 0.33, 0.5, -0.04)
+    const arms = [-1, 1].map(nub)
     root.add(torso)
     return { torso, head, arms, eyeOpen, eyeShut }
   },
 }
-function flatStd(hex, rough) {
-  const m = new THREE.MeshStandardMaterial({ color: hex, roughness: rough })
-  m.userData.keep = true
-  return m
-}
-registerSkin(penguin)
+registerSkin(blob)
 
 // ---- the person: chair + skin + shared pose ----------------------------------------------------------
 
-export function makePerson(key, color, skinId = 'penguin') {
+export function makePerson(key, color, skinId = 'blob') {
   const h = hash(key)
-  const skin = skins.get(skinId) ?? penguin
+  const skin = skins.get(skinId) ?? blob
 
   const root = new THREE.Group()
   root.position.set(0, 0, -0.62)

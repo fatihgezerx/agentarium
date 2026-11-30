@@ -1,12 +1,12 @@
 # Agentarium
 
-A small aquarium for your AI agents. Open it next to Claude Code and watch your team work: every agent is a penguin at its own desk inside a glass tank, typing when it has a task and napping when it does not. Tokens and cost are counted per agent, and you can hand out tasks, skills and models from the same screen.
+A small aquarium for your AI agents. Open it next to Claude Code and watch your team work: every agent is a little character at its own desk inside a glass tank, typing when it has a task and napping when it does not. Tokens and cost are counted per agent, and you can hand out tasks, skills and models from the same screen.
 
 Everything runs on your own computer. Nothing is sent anywhere.
 
 ## What it does
 
-- **Live 3D view.** Rooms for departments, a lobby for the CEO (your main Claude Code session), fish and bubbles around the tank. Click a penguin to fly the camera to it and read its role, model, skills and tools.
+- **Live 3D view.** Rooms for departments, a lobby for the CEO (your main Claude Code session), fish and bubbles around the tank. Click a character to fly the camera to it and read its role, model, skills and tools.
 - **Real data.** Plugin hooks report what Claude Code is doing: which agent works, on what, and how many tokens it used. The office follows one session (you pick which) so other sessions on your machine do not pollute the numbers.
 - **Give tasks.** Type to the CEO, or open an agent and give it a task. Tasks run as a separate headless `claude -p` run in your project folder, with the model and effort you choose.
 - **Skills and models.** Hand a skill to one agent, a whole room, or every agent, filtered by the plugin it comes from. Change an agent's model and keep the pack's recommended one marked.
@@ -15,9 +15,9 @@ Everything runs on your own computer. Nothing is sent anywhere.
 
 ## Characters
 
-The built-in character is a chubby penguin. You can swap the look of the CEO, of all agents at once, or of a single agent (Settings → Characters, or the *Look* menu on an agent's card).
+The built-in character is a plain round blob in the room's colour. You can swap the look of the CEO, of all agents at once, or of a single agent (Settings → Characters, or the *Look* menu on an agent's card).
 
-More characters come as packs: any `.js` file in `~/.claude/agentarium/skins/` is loaded when the page starts and can add skins with `registerSkin()` (see `office/web/people.js` for the small API and the penguin as an example). Packs stay on your machine; Agentarium does not ship third-party characters.
+More characters come as packs: any `.js` file in `~/.claude/agentarium/skins/` is loaded when the page starts and can add skins with `registerSkin()` (see `office/web/people.js` for the small API and the blob as an example). Packs stay on your machine; Agentarium does not ship third-party characters.
 
 ## Install
 

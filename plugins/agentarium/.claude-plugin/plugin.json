@@ -1,7 +1,7 @@
 {
   "name": "agentarium",
   "version": "0.4.0",
-  "description": "A 3D aquarium for your Claude Code agents: a penguin at a desk for each one, live status, tokens and cost, tasks, skills and models. Runs fully local.",
+  "description": "A 3D aquarium for your Claude Code agents: a character at a desk for each one, live status, tokens and cost, tasks, skills and models. Runs fully local.",
   "author": {
     "name": "Redhard Games"
   },

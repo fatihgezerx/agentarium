@@ -68,7 +68,7 @@ const modelLabel = m => ({ opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku', inher
 const errText = (code, fallback) => ({ auth: t().authErr, 'no-cwd': t().noCwd, 'too-many': t().tooMany, restarted: t().restarted }[code]
   ?? (/authenticat|oauth/i.test(fallback ?? '') ? t().authErr : fallback)) // runs saved before error codes existed
 
-// ---- characters: built-in penguin + any packs in ~/.claude/agentarium/skins ---------------------
+// ---- characters: built-in blob + any packs in ~/.claude/agentarium/skins ---------------------
 
 async function loadSkinPack() {
   const files = await fetch('/api/skins').then(r => r.json()).catch(() => [])
@@ -76,7 +76,7 @@ async function loadSkinPack() {
 }
 const skinPrefs = () => { try { return JSON.parse(saved('agentarium.skins') || '{}') } catch { return {} } }
 const setSkinPrefs = p => store('agentarium.skins', JSON.stringify(p))
-const autoSkin = key => skinList().find(s => s.defaultFor === (key === 'lead' ? 'ceo' : 'agent'))?.id ?? 'penguin'
+const autoSkin = key => skinList().find(s => s.defaultFor === (key === 'lead' ? 'ceo' : 'agent'))?.id ?? 'blob'
 const skinFor = key => {
   const p = skinPrefs()
   const id = p.agents?.[key] ?? (key === 'lead' ? p.ceo : p.all)

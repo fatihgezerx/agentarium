@@ -113,7 +113,7 @@ function makeScreen() {
 
 const place = (obj, x, y, z, ry = 0) => { obj.position.set(x, y, z); obj.rotation.y = ry; return obj }
 
-export function buildWorld(scene, lay, skinFor = () => 'penguin') {
+export function buildWorld(scene, lay, skinFor = () => 'blob') {
   const group = new THREE.Group()
   const people = {}
 
