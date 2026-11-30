@@ -194,3 +194,13 @@ button.ghost.warn { color: var(--bad); }
 #tabs button { border: 0; border-radius: 999px; padding: 5px 12px; background: var(--card); border: 1px solid var(--line); color: inherit; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #tabs button.on { background: var(--accent); color: #fff; border-color: transparent; }
 #tabs button i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #22c55e; margin-right: 6px; }
+
+.tag { transition: opacity 0.25s; }
+.tag:not(.work) { opacity: 0.6; font-size: 10.5px; }
+.tag.busy { background: #16a34a; color: #fff; border-color: #16a34a; z-index: 5; font-size: 12.5px; animation: busyGlow 1.4s ease-in-out infinite; }
+.tag.busy small { color: #dcfce7; max-width: 200px; }
+@keyframes busyGlow { 0%, 100% { box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.32), 0 6px 18px rgba(22, 163, 74, 0.5); } 50% { box-shadow: 0 0 0 9px rgba(34, 197, 94, 0.1), 0 6px 18px rgba(22, 163, 74, 0.5); } }
+.row.work { background: rgba(34, 197, 94, 0.16); font-weight: 700; }
+.row.work span { color: #15803d; }
+#tabs button { max-width: 340px; }
+#tabs.solo button.on { pointer-events: none; background: rgba(255, 255, 255, 0.78); color: #12303f; border: 0; font-size: 13px; font-weight: 700; }

@@ -138,7 +138,7 @@ function freshAgent(type) {
 
 /** One office per Claude session: the CEO is the session itself, the agents are what it called in. */
 function office(o) {
-  o.cwd ??= ''; o.last ??= 0; o.ended ??= 0; o.model ??= ''
+  o.cwd ??= ''; o.last ??= 0; o.ended ??= 0; o.opened ??= 0; o.title ??= ''; o.model ??= ''
   o.tokens ??= zero()
   o.lead = { ...freshAgent('lead'), ...(o.lead ?? {}), dept: 'lobi' }
   o.agents ??= {}; o.feed ??= []; o.pending ??= [] // pending: Agent tool calls waiting for their SubagentStart
@@ -223,6 +223,7 @@ function ingest(file, target) {
   for (const line of buf.subarray(0, end).toString('utf8').split('\n')) {
     let o
     try { o = JSON.parse(line) } catch { continue }
+    if (o?.type === 'custom-title' && typeof o.customTitle === 'string') target.title = o.customTitle.slice(0, 120) // the name the session has in the app
     const u = o?.message?.usage
     if (!u || o.message.role !== 'assistant') continue
     const id = o.message.id ?? o.uuid
@@ -270,7 +271,15 @@ function apply(e) {
   if (typeof e.model === 'string' && e.model) o.model = e.model
   o.last = Date.now()
   o.ended = 0
-  if (ev === 'OfficeBind') return true
+  // The office follows the session the user works in: the one they opened it from or last typed into.
+  if (ev === 'OfficeBind' || ev === 'UserPromptSubmit') { state.focus = sid; state.focusAt = Date.now() }
+  if (typeof e.transcript_path === 'string' && e.transcript_path) o.transcript = e.transcript_path
+  if (ev === 'OfficeBind') { // /agentarium:open was run in this session: it gets a tab
+    o.opened = Date.now()
+    o.transcript ||= findTranscript(sid)
+    if (o.transcript) ingest(o.transcript, o)
+    return true
+  }
   if (e.transcript_path && ev !== 'SubagentStop' && ev !== 'SessionStart') (ev === 'Stop' || ev === 'SessionEnd' ? ingest : ingestSoon)(e.transcript_path, o)
   const sub = e.agent_type ? agentFor(o, e.agent_type) : null
   switch (ev) {
@@ -665,11 +674,17 @@ const clients = new Map() // response -> the session it watches
 let timer = null
 let saveTimer = null
 
+const findTranscript = sid => {
+  const root = path.join(os.homedir(), '.claude', 'projects')
+  for (const d of dirsOf(root)) { const f = path.join(root, d, `${sid}.jsonl`); if (fs.existsSync(f)) return f }
+  return ''
+}
 const sum = t => t.in + t.out + t.cacheWrite + t.cacheRead
 const alive = () => Object.entries(state.sessions).filter(([, o]) => !o.ended && Date.now() - o.last < ACTIVE_MS).sort((a, b) => b[1].last - a[1].last)
 
 function snapshot(want) {
-  const list = alive()
+  const open = alive().filter(([, o]) => o.opened) // only the sessions /agentarium:open was run in; with none, every live one
+  const list = open.length ? open : alive()
   const sid = list.some(([id]) => id === want) ? want : list[0]?.[0] ?? ''
   view(sid)
   const o = sid ? state.sessions[sid] : office({})
@@ -679,11 +694,11 @@ function snapshot(want) {
   const agents = {}
   for (const key of new Set(rooms().flatMap(d => d.agents))) { const a = agentFor(o, key); a.dept = deptOf.get(key) ?? 'diger'; agents[key] = a }
   for (const a of [lead, ...Object.values(o.agents)]) for (const k of Object.keys(totals)) totals[k] += a.tokens[k]
-  const sessions = list.map(([id, v]) => ({ id, cwd: v.cwd, last: v.last, tokens: sum(v.tokens), working: [v.lead, ...Object.values(v.agents)].filter(a => a.status === 'working').length }))
+  const sessions = list.map(([id, v]) => ({ id, cwd: v.cwd, last: v.last, title: v.title, tokens: sum(v.tokens), working: [v.lead, ...Object.values(v.agents)].filter(a => a.status === 'working').length }))
   return {
     now: Date.now(), day: state.day, roster: { ...roster, departments: rooms() }, roles: studio.roles, agentFiles: agentNames(), folders: studio.agentDirs ?? [], canEditStudio: true,
     setup: { packs: detectPacks().map(k => ({ id: k.id, name: k.name, count: k.agents.length })), news: detectPacks().filter(k => !(studio.seenPacks ?? []).includes(k.id)).map(k => k.id) },
-    lead, sessions, session: sid, agents, feed: o.feed, totals, cwd: o.cwd,
+    lead, sessions, session: sid, focus: state.focus ?? '', focusAt: state.focusAt ?? 0, agents, feed: o.feed, totals, cwd: o.cwd,
   }
 }
 

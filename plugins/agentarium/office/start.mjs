@@ -27,4 +27,4 @@ if (session && (await up())) {
     req.end(JSON.stringify({ hook_event_name: 'OfficeBind', session_id: session, cwd: process.cwd() }))
   })
 }
-console.log((await up()) ? `Agentarium: http://127.0.0.1:${PORT}` : 'Agentarium failed to start')
+console.log((await up()) ? `Agentarium: http://127.0.0.1:${PORT}/${session ? `?s=${encodeURIComponent(session)}` : ''}` : 'Agentarium failed to start')

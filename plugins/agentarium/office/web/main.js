@@ -507,9 +507,11 @@ let es = null
 const folderOf = c => (c ? c.split(/[\\/]/).filter(Boolean).pop() : '?')
 
 function renderTabs() {
+  const label = x => x.title || folderOf(x.cwd)
   const seen = new Map()
+  $('tabs').classList.toggle('solo', snap.sessions.length === 1) // one session: just its title
   $('tabs').innerHTML = snap.sessions.map(x => {
-    const name = folderOf(x.cwd)
+    const name = label(x)
     const n = (seen.set(name, (seen.get(name) ?? 0) + 1), seen.get(name))
     return `<button data-sid="${esc(x.id)}" class="${x.id === curSid ? 'on' : ''}" title="${esc(t().tabTip(x.cwd, x.working))}">${x.working ? '<i></i>' : ''}${esc(name)}${n > 1 ? ` ${n}` : ''}</button>`
   }).join('')
@@ -526,7 +528,12 @@ function switchSession(id) {
   connect()
 }
 
+let followed = 0 // time of the server's focus we last obeyed; a tab the user clicks holds until they next type in or open the office from a session
 function onSnap(s) {
+  if (s.focus && s.focusAt !== followed) {
+    followed = s.focusAt
+    if (s.focus !== curSid && s.sessions.some(x => x.id === s.focus)) { switchSession(s.focus); return }
+  }
   if (s.session !== curSid) { switchSession(s.session); return } // the office we asked for is gone: follow the one the server picked
   snap = s
   ensureWorld()
@@ -809,6 +816,7 @@ function frame(now) {
       tag.style.display = v.z > 1 ? 'none' : ''
       tag.style.transform = `translate(-50%, -100%) translate(${(v.x * 0.5 + 0.5) * innerWidth}px, ${(-v.y * 0.5 + 0.5) * innerHeight}px)`
       tag.classList.toggle('work', awake)
+      tag.classList.toggle('busy', work)
       tag.classList.toggle('sel', key === selected)
       const tok = total(a.tokens)
       const detail = far ? '' : work ? (a.tool || t().workingTag) : key === selected ? t().awakeTag : t().sleepingTag(tok ? fmt(tok) : '0')
@@ -832,6 +840,9 @@ function resize() {
 addEventListener('resize', resize)
 resize()
 await loadSkinPack()
-curSid = saved('agentarium.session')
+// The address /agentarium:open prints carries ?s=<session>: open on that session, then drop the parameter so a tab the user picks later sticks.
+const bound = new URLSearchParams(location.search).get('s')
+if (bound) { store('agentarium.session', bound); history.replaceState(null, '', location.pathname) }
+curSid = bound || saved('agentarium.session')
 connect()
 requestAnimationFrame(frame)

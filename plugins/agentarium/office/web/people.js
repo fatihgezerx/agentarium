@@ -188,7 +188,7 @@ export function makePerson(key, color, skinId = '') {
       eyeOpen.visible = w > 0.5 && !blink
       eyeShut.visible = !eyeOpen.visible
       extra?.(t, w, eyeOpen.visible)
-      ring.material.opacity = w * (0.5 + Math.sin(t * 4) * 0.2)
+      ring.material.opacity = w * (0.75 + Math.sin(t * 4) * 0.25)
       zs.forEach((s, i) => {
         const k = (t * 0.45 + i / 3 + phase) % 1
         s.visible = w < 0.5
