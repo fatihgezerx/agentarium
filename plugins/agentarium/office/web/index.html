@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentarium</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/" } }
+</script>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="tags"></div>
+
+<header id="bar">
+  <div class="brand"><span class="logo"></span><b>Agentarium</b><span class="sub" data-i18n="office">AQUARIUM</span></div>
+  <div class="pills">
+    <span class="pill" id="p-work">0 çalışıyor</span>
+    <span class="pill" id="p-tokens">0 token</span>
+    <span class="pill" id="p-cost" data-i18n-title="costTip">~$0.00</span>
+    <span class="pill conn" id="p-conn">…</span>
+    <button class="pill gear" id="gear" data-i18n-title="settings" aria-haspopup="true">⚙</button>
+  </div>
+</header>
+
+<section id="hello"></section>
+
+<aside id="side" data-view="list">
+  <section id="list-view"><div id="list"></div></section>
+  <section id="detail-view"><div id="detail"></div></section>
+  <section id="settings-view">
+<div id="settings">
+  <div class="d-head"><button class="back" id="s-back" data-i18n-title="back">←</button><h2 data-i18n="settings">Settings</h2></div>
+  <div class="setting">
+    <label data-i18n="language">Language</label>
+    <div class="seg" id="lang-seg"><button data-lang="en">English</button><button data-lang="tr">Türkçe</button></div>
+    <p class="mut" data-i18n="languageHint"></p>
+  </div>
+  <div class="setting" id="folders-sec">
+    <label data-i18n="foldersT"></label>
+    <div id="folder-list"></div>
+    <div class="row2"><input id="folder-in" class="inp" data-i18n-ph="folderPh"><button class="go" id="folder-add" data-i18n="foldersAdd"></button></div>
+    <p class="mut" data-i18n="foldersHint"></p>
+    <div class="err" id="folder-err"></div>
+  </div>
+  <div class="setting" id="setup-sec">
+    <label data-i18n="setupT"></label>
+    <div id="pack-list"></div>
+    <button class="go" id="setup-run" data-i18n="setupRun"></button>
+    <p class="mut" data-i18n="setupHint"></p>
+  </div>
+  <div class="setting">
+    <label data-i18n="sessionT"></label>
+    <select id="session-sel" class="inp"></select>
+    <p class="mut" data-i18n="sessionHint"></p>
+  </div>
+  <div class="setting">
+    <label data-i18n="roomsT"></label>
+    <div id="room-list"></div>
+  </div>
+  <div class="setting">
+    <label data-i18n="globalSkills"></label>
+    <div class="chips" id="g-skills"></div>
+    <p class="mut" data-i18n="globalHint"></p>
+  </div>
+  <div class="setting">
+    <label data-i18n="deptSkills"></label>
+    <div id="dept-skills"></div>
+    <p class="mut" data-i18n="deptHint"></p>
+  </div>
+</div>
+  </section>
+  <section id="room-view"><div id="room"></div></section>
+</aside>
+
+<div id="tip" hidden></div>
+
+<div id="picker" hidden>
+  <input id="picker-q" type="text" autocomplete="off">
+  <div id="picker-sources"></div>
+  <div id="picker-list"></div>
+  <div id="picker-foot"><label for="picker-target" data-i18n="pickTarget"></label><select id="picker-target"></select><button id="picker-all" hidden></button></div>
+</div>
+
+<div id="meme" hidden></div>
+
+<div id="reply" hidden><button id="reply-x" data-i18n-title="close">×</button><div id="reply-body"></div></div>
+<form id="ask" autocomplete="off">
+  <span class="who">CEO</span>
+  <input id="ask-input" type="text" maxlength="4000">
+  <select id="ask-model" data-i18n-title="modelEffortTip"></select>
+  <select id="ask-effort" data-i18n-title="modelEffortTip"></select>
+  <button type="submit" data-i18n="ask">Send</button>
+</form>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>

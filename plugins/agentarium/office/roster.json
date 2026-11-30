@@ -1,0 +1,154 @@
+{
+  "port": 8797,
+  "prices": {
+    "_note": "USD per million tokens. Estimates, not the bill. Edit to match your plan.",
+    "opus": {
+      "in": 5,
+      "out": 25,
+      "cacheWrite": 6.25,
+      "cacheRead": 0.5
+    },
+    "sonnet": {
+      "in": 3,
+      "out": 15,
+      "cacheWrite": 3.75,
+      "cacheRead": 0.3
+    },
+    "haiku": {
+      "in": 1,
+      "out": 5,
+      "cacheWrite": 1.25,
+      "cacheRead": 0.1
+    }
+  },
+  "lead": {
+    "id": "lead",
+    "name": "CEO",
+    "title": "Ana oturum"
+  },
+  "departments": [
+    {
+      "id": "yonetim",
+      "name": {
+        "en": "Management",
+        "tr": "Yönetim"
+      },
+      "color": "#a855f7",
+      "agents": [
+        "creative-director",
+        "technical-director",
+        "producer"
+      ]
+    },
+    {
+      "id": "tasarim",
+      "name": {
+        "en": "Design",
+        "tr": "Tasarım"
+      },
+      "color": "#f59e0b",
+      "agents": [
+        "game-designer",
+        "systems-designer",
+        "economy-designer",
+        "level-designer",
+        "live-ops-designer"
+      ]
+    },
+    {
+      "id": "yazilim",
+      "name": {
+        "en": "Engineering",
+        "tr": "Yazılım"
+      },
+      "color": "#3b82f6",
+      "agents": [
+        "lead-programmer",
+        "gameplay-programmer",
+        "engine-programmer",
+        "ai-programmer",
+        "network-programmer",
+        "tools-programmer",
+        "ui-programmer",
+        "unity-specialist",
+        "unity-dots-specialist",
+        "unity-addressables-specialist",
+        "prototyper",
+        "devops-engineer",
+        "security-engineer"
+      ]
+    },
+    {
+      "id": "sanat",
+      "name": {
+        "en": "Art",
+        "tr": "Sanat"
+      },
+      "color": "#ec4899",
+      "agents": [
+        "art-director",
+        "technical-artist",
+        "unity-shader-specialist",
+        "unity-ui-specialist",
+        "ux-designer",
+        "accessibility-specialist"
+      ]
+    },
+    {
+      "id": "ses",
+      "name": {
+        "en": "Audio",
+        "tr": "Ses"
+      },
+      "color": "#14b8a6",
+      "agents": [
+        "audio-director",
+        "sound-designer"
+      ]
+    },
+    {
+      "id": "anlati",
+      "name": {
+        "en": "Narrative",
+        "tr": "Anlatı"
+      },
+      "color": "#ef4444",
+      "agents": [
+        "narrative-director",
+        "writer",
+        "world-builder",
+        "localization-lead"
+      ]
+    },
+    {
+      "id": "kalite",
+      "name": {
+        "en": "QA",
+        "tr": "Kalite"
+      },
+      "color": "#22c55e",
+      "agents": [
+        "qa-lead",
+        "qa-tester",
+        "performance-analyst"
+      ]
+    },
+    {
+      "id": "yayin",
+      "name": {
+        "en": "Release",
+        "tr": "Yayın"
+      },
+      "color": "#6366f1",
+      "agents": [
+        "release-manager",
+        "community-manager",
+        "analytics-engineer"
+      ]
+    }
+  ],
+  "run": {
+    "_note": "Tasks sent from the office run headless `claude -p` in your project folder.",
+    "permissionMode": "acceptEdits"
+  }
+}

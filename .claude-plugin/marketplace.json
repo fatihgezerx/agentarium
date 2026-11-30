@@ -1,0 +1,12 @@
+{
+  "name": "agentarium",
+  "owner": { "name": "Redhard Games" },
+  "metadata": { "description": "A 3D aquarium for your Claude Code agents." },
+  "plugins": [
+    {
+      "name": "agentarium",
+      "source": "./plugins/agentarium",
+      "description": "A glass tank with a penguin for every agent: who works, who naps, tokens and cost, tasks, skills and models. Runs fully local."
+    }
+  ]
+}
