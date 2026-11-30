@@ -16,7 +16,7 @@ Everything runs on your own computer. Nothing is sent anywhere.
 ## Install
 
 ```
-claude plugin marketplace add <your-github-name>/agentarium
+claude plugin marketplace add fatihgezerx/agentarium
 claude plugin install agentarium@agentarium
 ```
 
