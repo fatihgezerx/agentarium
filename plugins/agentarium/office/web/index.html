@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agentarium</title>
 <link rel="stylesheet" href="style.css">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('agentarium.theme') === 'dark' ? 'dark' : 'light' } catch { /* storage blocked: light */ }</script>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/" } }
 </script>
@@ -14,18 +15,18 @@
 <div id="tags"></div>
 
 <header id="bar">
-  <div class="brand"><span class="logo"></span><b>Agentarium</b><span class="sub" data-i18n="office">AQUARIUM</span></div>
+  <div class="brand"><span class="logo"></span><b>Agentarium</b></div>
   <nav id="tabs"></nav>
   <div class="pills">
-    <span class="pill" id="p-work">0 çalışıyor</span>
-    <span class="pill" id="p-tokens">0 token</span>
-    <span class="pill" id="p-cost" data-i18n-title="costTip">~$0.00</span>
-    <span class="pill conn" id="p-conn">…</span>
+    <span class="pill" id="p-work">0/0</span>
+    <span class="pill" id="p-tokens">0</span>
+    <span class="pill" id="p-ctx">–</span>
+    <span class="pill conn bad" id="p-conn" hidden></span>
     <button class="pill gear" id="gear" data-i18n-title="settings" aria-haspopup="true">⚙</button>
   </div>
 </header>
 
-<section id="hello"></section>
+<section id="hello" hidden></section>
 
 <aside id="side" data-view="list">
   <section id="list-view"><div id="list"></div></section>
@@ -37,6 +38,10 @@
     <label data-i18n="language">Language</label>
     <div class="seg" id="lang-seg"><button data-lang="en">English</button><button data-lang="tr">Türkçe</button></div>
     <p class="mut" data-i18n="languageHint"></p>
+  </div>
+  <div class="setting">
+    <label data-i18n="themeT">Theme</label>
+    <div class="seg" id="theme-seg"><button data-mode="light" data-i18n="themeLight">Light</button><button data-mode="dark" data-i18n="themeDark">Dark</button></div>
   </div>
   <div class="setting" id="skins-sec">
     <label data-i18n="skinsT"></label>

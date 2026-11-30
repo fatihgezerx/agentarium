@@ -139,7 +139,7 @@ function freshAgent(type) {
 /** One office per Claude session: the CEO is the session itself, the agents are what it called in. */
 function office(o) {
   o.cwd ??= ''; o.last ??= 0; o.ended ??= 0; o.opened ??= 0; o.title ??= ''; o.model ??= ''
-  o.tokens ??= zero()
+  o.tokens ??= zero(); o.ctx ??= 0
   o.lead = { ...freshAgent('lead'), ...(o.lead ?? {}), dept: 'lobi' }
   o.agents ??= {}; o.feed ??= []; o.pending ??= [] // pending: Agent tool calls waiting for their SubagentStart
   return o
@@ -236,6 +236,8 @@ function ingest(file, target) {
     }
     add.usd = (add.in * p.in + add.out * p.out + add.cacheWrite * p.cacheWrite + add.cacheRead * p.cacheRead) / 1e6
     for (const k of Object.keys(add)) target.tokens[k] += add[k]
+    const used = add.in + add.cacheWrite + add.cacheRead // what the last request sent in = how full the context is
+    if (used > 0 && !o.isSidechain) target.ctx = used
   }
 }
 
@@ -698,6 +700,8 @@ function snapshot(want) {
   return {
     now: Date.now(), day: state.day, roster: { ...roster, departments: rooms() }, roles: studio.roles, agentFiles: agentNames(), folders: studio.agentDirs ?? [], canEditStudio: true,
     setup: { packs: detectPacks().map(k => ({ id: k.id, name: k.name, count: k.agents.length })), news: detectPacks().filter(k => !(studio.seenPacks ?? []).includes(k.id)).map(k => k.id) },
+    // shortcut: window is 200k unless the model name says 1m or usage already passed 200k; read the real size from the model when Claude Code exposes it
+    ctx: { used: o.ctx ?? 0, max: (o.ctx ?? 0) > 200_000 || /1m/i.test(o.model) ? 1_000_000 : 200_000 },
     lead, sessions, session: sid, focus: state.focus ?? '', focusAt: state.focusAt ?? 0, agents, feed: o.feed, totals, cwd: o.cwd,
   }
 }

@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { layout, buildWorld, prettyName } from './scene.js'
 import { buildSea } from './sea.js'
 import { skins, skinList } from './people.js'
-import { t, getLang, setLang, locale, applyStatic, roleText, skillText, toolText } from './i18n.js'
+import { t, getLang, setLang, applyStatic, roleText, skillText, toolText } from './i18n.js'
 import { TR_ROLES } from './i18n-tr.js'
 
 const $ = id => document.getElementById(id)
@@ -18,7 +18,8 @@ renderer.shadowMap.autoUpdate = false // refreshed every third frame: the shadow
 let frameNo = 0
 
 const scene = new THREE.Scene()
-scene.add(new THREE.HemisphereLight('#d6f4ff', '#9fc7b0', 1.25))
+const sky = new THREE.HemisphereLight('#d6f4ff', '#9fc7b0', 1.25)
+scene.add(sky)
 const sun = new THREE.DirectionalLight('#fff4dc', 2.0)
 sun.position.set(22, 34, 16)
 sun.castShadow = true
@@ -54,7 +55,6 @@ const infoCache = new Map()
 
 const fmt = n => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(Math.round(n)))
 const total = t => t.in + t.out + t.cacheWrite + t.cacheRead
-const usd = n => `~$${n.toFixed(n < 1 ? 3 : 2)}`
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 
 const agentOf = key => (key === 'lead' ? snap.lead : snap.agents[key])
@@ -465,7 +465,7 @@ function updateDetail() {
   const tk = a.tokens
   const w = a.status === 'working'
   $('d-tok').textContent = fmt(total(tk))
-  $('d-break').textContent = `${t().inT} ${fmt(tk.in)} · ${t().outT} ${fmt(tk.out)} · ${t().cacheT} ${fmt(tk.cacheWrite)} / ${fmt(tk.cacheRead)} · ${usd(tk.usd)}`
+  $('d-break').textContent = `${t().inT} ${fmt(tk.in)} · ${t().outT} ${fmt(tk.out)} · ${t().cacheT} ${fmt(tk.cacheWrite)} / ${fmt(tk.cacheRead)}`
   $('d-status').textContent = w ? t().stWork : t().stAwake
   $('d-status').className = `status${w ? ' work' : ' awake'}`
 }
@@ -486,16 +486,21 @@ function renderPanels() {
   }
   const sum = snap.totals
   const sleeping = rows.size - working
-  $('p-work').textContent = t().working(working)
+  $('p-work').textContent = t().working(working, rows.size)
   $('p-tokens').textContent = `${fmt(total(sum))} ${t().tokens}`
-  $('p-cost').textContent = usd(sum.usd)
-  world.screen.draw({ working, sleeping, tokens: fmt(total(sum)), cost: usd(sum.usd), labels: t().screen })
-  $('hello').innerHTML = `<small>${new Date().toLocaleDateString(locale(), { day: 'numeric', month: 'long', weekday: 'long' })}</small>
-    <h1>${esc(t().hi)}</h1>
-    <p>${snap.roster.departments.some(d => d.agents.length) ? t().hello(working, sleeping, fmt(total(sum)), usd(sum.usd)) : esc(t().emptyHint)}</p>`
-  if (snap.setup.news.length) {
-    $('hello').insertAdjacentHTML('beforeend', `<div class="banner">${esc(t().setupBanner(snap.setup.news.length))}<div class="row2"><button class="go" id="setup-open">${esc(t().setupOpen)}</button><button class="ghost" id="setup-skip">${esc(t().setupSkip)}</button></div></div>`)
-  }
+  const ctx = snap.ctx ?? { used: 0, max: 200_000 } // a server started before 0.5.1 sends none
+  const pct = Math.min(100, Math.round((ctx.used / ctx.max) * 100))
+  $('p-ctx').textContent = ctx.used ? `${t().ctxLabel} ${pct}%` : `${t().ctxLabel} –`
+  $('p-ctx').title = t().ctxTip(fmt(ctx.used), fmt(ctx.max))
+  $('p-ctx').classList.toggle('warn', pct >= 70 && pct < 90)
+  $('p-ctx').classList.toggle('hot', pct >= 90)
+  world.screen.draw({ working, sleeping, tokens: fmt(total(sum)), labels: t().screen })
+  // The corner card is only for things that need you: no agents yet, or new agent packs to set up.
+  const empty = !snap.roster.departments.some(d => d.agents.length)
+  const news = snap.setup.news.length
+  $('hello').hidden = !empty && !news
+  $('hello').innerHTML = (empty ? `<p>${esc(t().emptyHint)}</p>` : '')
+    + (news ? `<div class="banner">${esc(t().setupBanner(news))}<div class="row2"><button class="go" id="setup-open">${esc(t().setupOpen)}</button><button class="ghost" id="setup-skip">${esc(t().setupSkip)}</button></div></div>` : '')
   if (view === 'settings') { renderRoomList(); renderDeptSkills(); renderPacks(); renderFolders() }
   updateDetail()
 }
@@ -537,16 +542,16 @@ function onSnap(s) {
   if (s.session !== curSid) { switchSession(s.session); return } // the office we asked for is gone: follow the one the server picked
   snap = s
   ensureWorld()
-  renderPanels()
   renderTabs()
+  renderPanels()
 }
 
 function connect() {
   es?.close()
   es = new EventSource(`/api/stream?s=${encodeURIComponent(curSid)}`)
-  es.onopen = () => { $('p-conn').textContent = t().live; $('p-conn').className = 'pill conn ok' }
+  es.onopen = () => { $('p-conn').hidden = true } // the pill only shows when the link is lost
   es.onmessage = e => onSnap(JSON.parse(e.data))
-  es.onerror = () => { $('p-conn').textContent = t().offline; $('p-conn').className = 'pill conn bad' }
+  es.onerror = () => { $('p-conn').textContent = t().offline; $('p-conn').hidden = false }
 }
 
 // ---- hover cards for skills and tools -----------------------------------------------
@@ -751,7 +756,7 @@ function applyLanguage() {
   applyStatic()
   renderSettingsSkills()
   for (const b of $('lang-seg').children) b.classList.toggle('on', b.dataset.lang === getLang())
-  $('p-conn').textContent = t()[$('p-conn').classList.contains('ok') ? 'live' : snap ? 'offline' : 'connecting']
+  $('p-conn').textContent = t().offline
   if (!snap) return
   // Room signs are drawn into textures, so the building is rebuilt once with the new names.
   builtKeys = ''
@@ -775,9 +780,21 @@ $('gear').onclick = async e => {
 }
 $('s-back').onclick = leaveSettings
 for (const b of $('lang-seg').children) b.onclick = () => { setLang(b.dataset.lang); applyLanguage() }
+
+// ---- settings: light / dark ---------------------------------------------------------
+// Dark dims the sky (CSS) and the lights; the panels follow through the CSS variables.
+const LIGHTS = { light: { sky: 1.25, sun: 2.0, exp: 1.05 }, dark: { sky: 0.5, sun: 0.7, exp: 0.9 } }
+function applyTheme(mode) {
+  document.documentElement.dataset.theme = mode
+  store('agentarium.theme', mode)
+  const l = LIGHTS[mode]
+  sky.intensity = l.sky; sun.intensity = l.sun; renderer.toneMappingExposure = l.exp
+  for (const b of $('theme-seg').children) b.classList.toggle('on', b.dataset.mode === mode)
+}
+for (const b of $('theme-seg').children) b.onclick = () => applyTheme(b.dataset.mode)
+applyTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light')
 applyStatic()
 for (const b of $('lang-seg').children) b.classList.toggle('on', b.dataset.lang === getLang())
-$('p-conn').textContent = t().connecting
 
 // ---- loop ------------------------------------------------------------------
 

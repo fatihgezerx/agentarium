@@ -4,10 +4,9 @@ import { TR_ROLES, TR_SKILLS, TOOLS } from './i18n-tr.js'
 const KEY = 'agentarium.lang'
 
 const TR = {
-  office: 'AKVARYUM', working: n => `${n} çalışıyor`, tokens: 'token', costTip: 'Tahmini; fatura değildir',
+  office: 'AKVARYUM', working: (n, all) => `${n}/${all} çalışıyor`, tokens: 'token', ctxLabel: 'bağlam', ctxTip: (used, max) => `Bağlam penceresi: ${used} / ${max} token dolu`,
+  themeT: 'Tema', themeLight: 'Açık', themeDark: 'Koyu',
   connecting: 'bağlanıyor', live: 'canlı', offline: 'bağlantı yok',
-  hi: 'İyi günler.',
-  hello: (w, s, tok, cost) => `Bugün <b>${w}</b> ajan çalışıyor, <b>${s}</b> ajan uyuyor. Ofis boştayken token harcamaz. Bugünkü toplam: <b>${tok} token</b> (${cost}).`,
   settings: 'Ayarlar', language: 'Dil', languageHint: 'Oda yazıları, paneller ve kısa yazılar seçtiğin dilde görünür.',
   back: 'Listeye dön', today: 'BUGÜN', token: 'token', inT: 'girdi', outT: 'çıktı', cacheT: 'önbellek yaz / oku',
   stWork: 'Çalışıyor', stSleep: 'Uyuyor', role: 'Görev', model: 'Model', skills: 'Beceriler', tools: 'Araçlar',
@@ -43,7 +42,7 @@ const TR = {
   noCwd: 'Önce projende bir Claude Code oturumu aç.', tooMany: 'Çok fazla görev çalışıyor; birinin bitmesini bekle.',
   restarted: 'Görev sürerken sunucu yeniden başladı.',
   rooms: { lobi: 'Lobi', yonetim: 'Yönetim', tasarim: 'Tasarım', yazilim: 'Yazılım', sanat: 'Sanat', ses: 'Ses', anlati: 'Anlatı', kalite: 'Kalite', yayin: 'Yayın', diger: 'Diğer' },
-  screen: { title: 'STÜDYO DURUMU', working: 'çalışıyor', sleeping: 'uyuyor', tokens: 'token bugün', cost: 'tahmini maliyet' },
+  screen: { title: 'STÜDYO DURUMU', working: 'çalışıyor', sleeping: 'uyuyor', tokens: 'token bugün' },
   captions: {
     lead: ['Emredersin patron, hallediyorum', 'Hemen bakıyorum patron!', 'CEO göreve hazır'],
     work: ['Yazıyorum yazıyorum', 'Hemen hallediyorum şef!', 'Rahatsız etme, teslim ediyorum'],
@@ -52,10 +51,9 @@ const TR = {
 }
 
 const EN = {
-  office: 'AQUARIUM', working: n => `${n} working`, tokens: 'tokens', costTip: 'Estimate, not a bill',
+  office: 'AQUARIUM', working: (n, all) => `${n}/${all} working`, tokens: 'tokens', ctxLabel: 'context', ctxTip: (used, max) => `Context window: ${used} of ${max} tokens used`,
+  themeT: 'Theme', themeLight: 'Light', themeDark: 'Dark',
   connecting: 'connecting', live: 'live', offline: 'offline',
-  hi: 'Good day.',
-  hello: (w, s, tok, cost) => `<b>${w}</b> ${w === 1 ? 'agent is' : 'agents are'} working, <b>${s}</b> ${s === 1 ? 'is' : 'are'} asleep. An idle office spends no tokens. Total today: <b>${tok} tokens</b> (${cost}).`,
   settings: 'Settings', language: 'Language', languageHint: 'Room signs, panels and captions follow the language you pick.',
   back: 'Back to the list', today: 'TODAY', token: 'tokens', inT: 'in', outT: 'out', cacheT: 'cache write / read',
   stWork: 'Working', stSleep: 'Sleeping', role: 'Role', model: 'Model', skills: 'Skills', tools: 'Tools',
@@ -91,7 +89,7 @@ const EN = {
   noCwd: 'Open a Claude Code session in your project first.', tooMany: 'Too many tasks running; wait for one to finish.',
   restarted: 'The server restarted during the task.',
   rooms: { lobi: 'Lobby', yonetim: 'Management', tasarim: 'Design', yazilim: 'Engineering', sanat: 'Art', ses: 'Audio', anlati: 'Narrative', kalite: 'QA', yayin: 'Release', diger: 'Other' },
-  screen: { title: 'STUDIO STATUS', working: 'working', sleeping: 'sleeping', tokens: 'tokens today', cost: 'est. cost' },
+  screen: { title: 'STUDIO STATUS', working: 'working', sleeping: 'sleeping', tokens: 'tokens today' },
   captions: {
     lead: ['Yes boss, handling it', 'On it, boss!', 'CEO reporting for duty'],
     work: ['Typing intensifies', 'On it, chief!', "Don't mind me, shipping"],

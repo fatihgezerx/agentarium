@@ -1,6 +1,6 @@
 # Agentarium
 
-A small aquarium for your AI agents. Open it next to Claude Code and watch your team work: every agent is a little character at its own desk inside a glass tank, typing when it has a task and napping when it does not. Tokens and cost are counted per agent, and you can hand out tasks, skills and models from the same screen.
+A small aquarium for your AI agents. Open it next to Claude Code and watch your team work: every agent is a little character at its own desk inside a glass tank, typing when it has a task and napping when it does not. Tokens are counted per agent, and you can hand out tasks, skills and models from the same screen.
 
 Everything runs on your own computer. Nothing is sent anywhere.
 
@@ -41,7 +41,7 @@ Requirements: Claude Code and Node 18 or newer.
 ## Privacy and safety
 
 - The server listens on `127.0.0.1` only and rejects requests whose `Host` is not local. Actions that change something need a request from the page itself.
-- Token counts and costs are estimates at list prices in `office/roster.json`, not your bill.
+- Token counts are read from the session transcripts. The context percentage assumes a 200k window (1M when the model name says so or usage passes 200k).
 
 ## Credits and license
 

@@ -99,8 +99,6 @@ function makeScreen() {
     cell(24, d.labels.working, String(d.working), '#4ade80')
     cell(190, d.labels.sleeping, String(d.sleeping), '#cbd5e1')
     cell(340, d.labels.tokens, d.tokens, '#fbbf24')
-    g.fillStyle = '#64748b'; g.font = '600 20px system-ui'
-    g.fillText(`${d.labels.cost} ${d.cost}`, 24, 220)
     tex.needsUpdate = true
   }
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 1.5), new THREE.MeshBasicMaterial({ map: tex }))

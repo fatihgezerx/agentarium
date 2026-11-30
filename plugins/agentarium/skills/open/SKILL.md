@@ -1,6 +1,6 @@
 ---
 name: open
-description: "Open Agentarium, the 3D aquarium of your agents: who works, who naps, tokens and cost."
+description: "Open Agentarium, the 3D aquarium of your agents: who works, who naps, tokens and context use."
 user-invocable: true
 allowed-tools: Bash
 ---
