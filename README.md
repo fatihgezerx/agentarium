@@ -15,9 +15,9 @@ Everything runs on your own computer. Nothing is sent anywhere.
 
 ## Characters
 
-The built-in character is a plain round blob in the room's colour. You can swap the look of the CEO, of all agents at once, or of a single agent (Settings → Characters, or the *Look* menu on an agent's card).
+Agentarium ships no characters of its own: they come from character packs. You can swap the look of the CEO, of all agents at once, or of a single agent (Settings → Characters, or the *Look* menu on an agent's card).
 
-More characters come as packs: any `.js` file in `~/.claude/agentarium/skins/` is loaded when the page starts and can add skins with `registerSkin()` (see `office/web/people.js` for the small API and the blob as an example). Packs stay on your machine; Agentarium does not ship third-party characters.
+More characters come as packs: any `.js` file in `~/.claude/agentarium/skins/` is loaded when the page starts and can add skins with `registerSkin()` (see `office/web/people.js` for the small API). Without a pack the desks stay empty. Packs stay on your machine.
 
 ## Install
 

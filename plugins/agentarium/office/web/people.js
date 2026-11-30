@@ -1,5 +1,5 @@
 // Characters at their desks. A "skin" builds the body; this file adds the chair, the glow ring, the
-// sleepy z's and the typing/napping pose that every skin shares. The built-in skin is a plain round blob in the room's colour.
+// sleepy z's and the typing/napping pose that every skin shares. No skin is built in: characters come from packs.
 // More skins (any .js file in ~/.claude/agentarium/skins/) register themselves with registerSkin().
 import * as THREE from 'three'
 import { box, std, tint } from './props.js'
@@ -121,56 +121,14 @@ export const skins = new Map()
 export const registerSkin = skin => { skins.set(skin.id, skin) }
 export const skinList = () => [...skins.values()]
 
-const blob = {
-  id: 'blob',
-  name: { en: 'Blob', tr: 'Yumak' },
-  build({ root, color }) {
-    const body = cmat(tint(color, 0.35), 0.6), belly = cmat('#fbfaf5', 0.7), eye = cmat('#10131c', 0.15, 0)
-    for (const s of [-1, 1]) root.add(ball(0.09, body, s * 0.13, 0.5, -0.32, 1.1, 0.4, 1.5)) // feet
-
-    const torso = new THREE.Group()
-    torso.position.set(0, 0.5, 0)
-    torso.add(ball(0.32, body, 0, 0.28, 0, 1.05, 1.1, 0.95))
-    torso.add(ball(0.24, belly, 0, 0.25, -0.12, 0.9, 1.05, 0.6))
-
-    const head = new THREE.Group()
-    head.position.set(0, 0.6, 0)
-    head.add(ball(0.3, body, 0, 0.2, 0, 1.15, 0.95, 1))
-    const eyeOpen = new THREE.Group()
-    for (const s of [-1, 1]) {
-      eyeOpen.add(ball(0.05, eye, s * 0.11, 0.22, -0.27, 1, 1.25, 0.5))
-      const sh = ball(0.016, flat('#ffffff'), s * 0.11 - 0.012, 0.245, -0.3)
-      sh.castShadow = false
-      eyeOpen.add(sh)
-    }
-    const eyeShut = new THREE.Group()
-    for (const s of [-1, 1]) {
-      const lid = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.009, 6, 14, Math.PI), eye)
-      lid.position.set(s * 0.11, 0.21, -0.28)
-      lid.rotation.z = Math.PI
-      eyeShut.add(lid)
-    }
-    const smile = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.009, 6, 14, Math.PI), eye)
-    smile.position.set(0, 0.13, -0.285)
-    smile.rotation.z = Math.PI
-    smile.rotation.x = -0.15
-    head.add(eyeOpen, eyeShut, smile)
-    for (const s of [-1, 1]) head.add(ball(0.045, flat('#ff9db1', { transparent: true, opacity: 0.6, depthWrite: false }), s * 0.2, 0.14, -0.24, 1, 0.7, 0.3))
-    torso.add(head)
-
-    const nub = side => arm(torso, side, new THREE.Group().add(ball(0.08, body, side * 0.02, -0.12, 0, 0.6, 1.6, 0.8)), ball(0.05, body, 0, -0.02, 0, 0.9, 1.2, 0.8), 0.33, 0.5, -0.04)
-    const arms = [-1, 1].map(nub)
-    root.add(torso)
-    return { torso, head, arms, eyeOpen, eyeShut }
-  },
-}
-registerSkin(blob)
+// No skin is built in. Without a character pack the desks stay empty.
+const nobody = { build: () => ({ torso: new THREE.Group(), head: new THREE.Group(), arms: [], eyeOpen: new THREE.Group(), eyeShut: new THREE.Group() }) }
 
 // ---- the person: chair + skin + shared pose ----------------------------------------------------------
 
-export function makePerson(key, color, skinId = 'blob') {
+export function makePerson(key, color, skinId = '') {
   const h = hash(key)
-  const skin = skins.get(skinId) ?? blob
+  const skin = skins.get(skinId) ?? nobody
 
   const root = new THREE.Group()
   root.position.set(0, 0, -0.62)
