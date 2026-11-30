@@ -503,7 +503,7 @@ function updateDetail() {
 
 async function sendTask(agent, text, onError) {
   try {
-    const body = { agent, text, model: $('ask-model').value, effort: $('ask-effort').value }
+    const body = { agent, text, model: $('ask-model').value, effort: $('ask-effort').value, permission: $('ask-perm').value }
     const r = await fetch('/api/task', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
     if (!r.ok) { const j = await r.json().catch(() => ({}))
       onError(errText(j.code, j.error) || t().httpErr(r.status)); return false }
@@ -538,15 +538,18 @@ function renderReply() {
 
 function fillSelects() {
   const tx = t()
-  const model = $('ask-model'), effort = $('ask-effort')
-  const mv = model.value || saved('agentarium.model'), ev = effort.value || saved('agentarium.effort')
+  const model = $('ask-model'), effort = $('ask-effort'), perm = $('ask-perm')
+  const mv = model.value || saved('agentarium.model'), ev = effort.value || saved('agentarium.effort'), pv = perm.value || saved('agentarium.perm')
   model.innerHTML = [['', tx.modelDefault], ['opus', 'Opus'], ['sonnet', 'Sonnet'], ['haiku', 'Haiku']].map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')
   effort.innerHTML = [['', tx.effortDefault], ...Object.entries(tx.efforts)].map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')
+  perm.innerHTML = [['', tx.permDefault], ...Object.entries(tx.perms)].map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')
   model.value = mv
   effort.value = ev
+  perm.value = pv
 }
 $('ask-model').onchange = e => store('agentarium.model', e.target.value)
 $('ask-effort').onchange = e => store('agentarium.effort', e.target.value)
+$('ask-perm').onchange = e => store('agentarium.perm', e.target.value)
 
 // ---- panels ----------------------------------------------------------------
 

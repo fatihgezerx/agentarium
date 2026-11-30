@@ -545,8 +545,9 @@ let runCounter = Math.max(0, ...state.runs.map(r => r.id))
 
 const MODELS = new Set(['', 'opus', 'sonnet', 'haiku'])
 const EFFORTS = new Set(['', 'low', 'medium', 'high', 'xhigh', 'max'])
+const PERMS = new Set(['', 'plan', 'auto', 'acceptEdits', 'bypassPermissions']) // headless runs cannot ask, so manual and dontAsk are left out
 
-function startRun(agent, text, model = '', effort = '') {
+function startRun(agent, text, model = '', effort = '', permission = '') {
   if (!state.cwd) throw Object.assign(new Error('No project folder known yet.'), { code: 'no-cwd' })
   if (state.runs.filter(r => r.status === 'running').length >= MAX_RUNS) throw Object.assign(new Error('Too many tasks running.'), { code: 'too-many' })
   const key = base(agent)
@@ -554,7 +555,7 @@ function startRun(agent, text, model = '', effort = '') {
     ? text
     : `Use the ${discoverAgents().get(key)?.plugin ? `${discoverAgents().get(key).plugin}:` : ''}${key} subagent to do the following task. Reply with a short summary of what was done.\n\n${text}`
   const quote = v => (process.platform === 'win32' ? JSON.stringify(v) : v)
-  const args = ['-p', '--output-format', 'stream-json', '--verbose', '--permission-mode', roster.run?.permissionMode ?? 'acceptEdits']
+  const args = ['-p', '--output-format', 'stream-json', '--verbose', '--permission-mode', PERMS.has(permission) && permission ? permission : roster.run?.permissionMode ?? 'acceptEdits']
   const pluginDir = discoverAgents().get(key)?.pluginDir
   if (pluginDir) args.push('--plugin-dir', quote(pluginDir)) // a plugin folder that is not installed still has to be loaded for the run
   if (MODELS.has(model) && model) args.push('--model', model) // allow-listed: these reach a command line
@@ -839,10 +840,10 @@ const server = http.createServer((req, res) => {
     req.on('data', c => { body += c; if (body.length > 20_000) req.destroy() })
     req.on('end', () => {
       try {
-        const { agent, text, model = '', effort = '' } = JSON.parse(body)
+        const { agent, text, model = '', effort = '', permission = '' } = JSON.parse(body)
         const t = String(text ?? '').trim()
         if (!t || t.length > 4000 || !/^[a-z0-9-]{1,60}$/.test(String(agent))) { res.writeHead(400).end(JSON.stringify({ error: 'Empty or too long.' })); return }
-        const run = startRun(agent, t, MODELS.has(model) ? model : '', EFFORTS.has(effort) ? effort : '')
+        const run = startRun(agent, t, MODELS.has(model) ? model : '', EFFORTS.has(effort) ? effort : '', PERMS.has(permission) ? permission : '')
         res.writeHead(202, { 'content-type': 'application/json' }).end(JSON.stringify({ id: run.id }))
       } catch (e) {
         res.writeHead(409, { 'content-type': 'application/json' }).end(JSON.stringify({ error: e.message, code: e.code }))
