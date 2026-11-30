@@ -203,3 +203,8 @@ button.ghost.warn { color: var(--bad); }
 .frow button { border: 0; background: var(--line); border-radius: 8px; cursor: pointer; color: inherit; padding: 0 7px; }
 #folder-in { flex: 1; }
 .rl{width:70px;font-size:12px;opacity:.75;align-self:center}#skins-sec .row2{margin-bottom:6px}
+
+#ask select { border: 0; background: rgba(15, 40, 60, 0.07); padding: 5px 4px; border-radius: 8px; max-width: none; width: auto; font-weight: 600; color: #3a5163; }
+#ask select:hover { background: rgba(14, 165, 196, 0.16); }
+#ask { gap: 6px; }
+#ask button { padding: 8px 14px; }
