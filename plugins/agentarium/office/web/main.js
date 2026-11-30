@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { layout, buildWorld, prettyName } from './scene.js'
 import { buildSea } from './sea.js'
+import { skins, skinList } from './people.js'
 import { t, getLang, setLang, locale, applyStatic, roleText, skillText, toolText } from './i18n.js'
 import { TR_ROLES } from './i18n-tr.js'
 
@@ -67,10 +68,39 @@ const modelLabel = m => ({ opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku', inher
 const errText = (code, fallback) => ({ auth: t().authErr, 'no-cwd': t().noCwd, 'too-many': t().tooMany, restarted: t().restarted }[code]
   ?? (/authenticat|oauth/i.test(fallback ?? '') ? t().authErr : fallback)) // runs saved before error codes existed
 
+// ---- characters: built-in penguin + any packs in ~/.claude/agentarium/skins ---------------------
+
+async function loadSkinPack() {
+  const files = await fetch('/api/skins').then(r => r.json()).catch(() => [])
+  for (const f of files) await import(`/skins/${f}`).catch(e => console.warn('character pack', f, e))
+}
+const skinPrefs = () => { try { return JSON.parse(saved('agentarium.skins') || '{}') } catch { return {} } }
+const setSkinPrefs = p => store('agentarium.skins', JSON.stringify(p))
+const autoSkin = key => skinList().find(s => s.defaultFor === (key === 'lead' ? 'ceo' : 'agent'))?.id ?? 'penguin'
+const skinFor = key => {
+  const p = skinPrefs()
+  const id = p.agents?.[key] ?? (key === 'lead' ? p.ceo : p.all)
+  return skins.has(id) ? id : autoSkin(key)
+}
+const skinName = s => s.name[getLang()] ?? s.name.en
+const skinOptions = cur => `<option value="">${esc(t().skinAuto)}</option>` + skinList().map(s => `<option value="${esc(s.id)}"${s.id === cur ? ' selected' : ''}>${esc(skinName(s))}</option>`).join('')
+function renderSkinSelects() {
+  const p = skinPrefs()
+  $('skin-ceo').innerHTML = skinOptions(p.ceo)
+  $('skin-all').innerHTML = skinOptions(p.all)
+}
+$('skin-ceo').onchange = e => { setSkinPrefs({ ...skinPrefs(), ceo: e.target.value || undefined, agents: { ...skinPrefs().agents, lead: undefined } }); ensureWorld(); refreshLook() }
+$('skin-all').onchange = e => { // one choice for everybody: single picks are cleared, the CEO keeps their own
+  const lead = skinPrefs().agents?.lead
+  setSkinPrefs({ ...skinPrefs(), all: e.target.value || undefined, agents: lead ? { lead } : undefined })
+  ensureWorld(); refreshLook()
+}
+function refreshLook() { if ($('d-skin') && selected) $('d-skin').innerHTML = skinOptions(skinPrefs().agents?.[selected] ?? '') }
+
 // ---- world -----------------------------------------------------------------
 
 function ensureWorld() {
-  const keys = JSON.stringify(snap.roster.departments.map(d => [d.id, d.color, d.name, d.agents])) // rooms, their titles, colours and crews
+  const keys = JSON.stringify([snap.roster.departments.map(d => [d.id, d.color, d.name, d.agents]), skinPrefs(), skinList().map(s => s.id)]) // rooms, titles, colours, crews and characters
   if (world && keys === builtKeys) return
   builtKeys = keys
   const first = !world
@@ -79,7 +109,7 @@ function ensureWorld() {
   tags.forEach(t => t.remove()); tags.clear()
   rows.forEach(r => r.remove()); rows.clear()
   const lay = layout(snap.roster.departments, roomLabel)
-  world = buildWorld(scene, lay)
+  world = buildWorld(scene, lay, skinFor)
   sea = buildSea(scene, lay.size)
   for (const key of Object.keys(world.people)) {
     const el = document.createElement('div')
@@ -194,13 +224,20 @@ function buildDetail(key) {
     <div class="card"><small>${esc(t().today)}</small><div class="big"><b id="d-tok">0</b> <span>${esc(t().token)}</span></div>
       <div class="mut" id="d-break"></div></div>
     <span class="status" id="d-status"></span>
-    <dl><dt>${esc(t().role)}</dt><dd id="d-desc">…</dd><dt>${esc(t().model)}</dt><dd id="d-model">…</dd></dl>
+    <dl><dt>${esc(t().role)}</dt><dd id="d-desc">…</dd><dt>${esc(t().model)}</dt><dd id="d-model">…</dd><dt>${esc(t().skinLook)}</dt><dd><select id="d-skin" class="inp"></select></dd></dl>
     <h4>${esc(t().skills)}</h4><div class="chips" id="d-skills"><span class="mut">…</span></div><div id="d-skillnote"></div>
     <h4>${esc(t().tools)}</h4><div class="chips" id="d-tools"></div>
     <h4>${esc(t().giveTask)}</h4>
     <form id="d-form"><textarea id="d-text" rows="2" maxlength="4000" placeholder="${esc(t().taskPh(nameOf(key)))}"></textarea><button class="go" id="d-go">${esc(t().send)}</button></form>
     <div class="err" id="d-err"></div>
     <h4>${esc(t().recent)}</h4><div id="d-runs"></div>`
+  $('d-skin').innerHTML = skinOptions(skinPrefs().agents?.[key] ?? '')
+  $('d-skin').onchange = e => {
+    const p = skinPrefs()
+    const agents = { ...p.agents, [key]: e.target.value || undefined }
+    setSkinPrefs({ ...p, agents })
+    ensureWorld()
+  }
   $('d-back').onclick = () => { select(null); goHome() }
   $('d-form').onsubmit = async e => {
     e.preventDefault()
@@ -267,6 +304,7 @@ $('session-sel').onchange = async e => {
 }
 
 function renderSettingsSkills() {
+  renderSkinSelects()
   renderFolders()
   renderPacks()
   renderSessions()
@@ -845,5 +883,6 @@ function resize() {
 }
 addEventListener('resize', resize)
 resize()
+await loadSkinPack()
 connect()
 requestAnimationFrame(frame)

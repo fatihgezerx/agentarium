@@ -12,7 +12,8 @@ const WEB = path.join(HERE, 'web')
 const roster = JSON.parse(fs.readFileSync(path.join(HERE, 'roster.json'), 'utf8'))
 const PORT = Number(process.env.STUDIO_OFFICE_PORT) || roster.port
 const DATA_DIR = path.join(os.homedir(), '.claude', 'agentarium')
-const OLD_DATA_DIR = path.join(os.homedir(), '.claude', 'studio-office')
+const SKINS_DIR = path.join(DATA_DIR, 'skins')
+const OLD_DATA_DIR =path.join(os.homedir(), '.claude', 'studio-office')
 try { if (!fs.existsSync(DATA_DIR) && fs.existsSync(OLD_DATA_DIR)) fs.renameSync(OLD_DATA_DIR, DATA_DIR) } catch { /* the old folder stays; a fresh one starts */ }
 const STATE_FILE = path.join(DATA_DIR, 'state.json')
 const STALE_MS = 10 * 60 * 1000
@@ -744,6 +745,19 @@ const server = http.createServer((req, res) => {
     req.on('end', () => {
       try { if (apply(JSON.parse(body))) schedule(); res.writeHead(204).end() }
       catch { res.writeHead(400).end() }
+    })
+    return
+  }
+  // Character packs live on the user's machine, outside the plugin: ~/.claude/agentarium/skins/*.js
+  if (url.pathname === '/api/skins') {
+    const files = fs.existsSync(SKINS_DIR) ? fs.readdirSync(SKINS_DIR).filter(f => /^[\w.-]+\.js$/.test(f)) : []
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(files))
+    return
+  }
+  if (url.pathname.startsWith('/skins/') && /^\/skins\/[\w.-]+\.js$/.test(url.pathname)) {
+    fs.readFile(path.join(SKINS_DIR, url.pathname.slice(7)), (err, data) => {
+      if (err) { res.writeHead(404).end('not found'); return }
+      res.writeHead(200, { 'content-type': TYPES['.js'], 'cache-control': 'no-cache' }).end(data)
     })
     return
   }

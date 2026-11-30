@@ -13,6 +13,12 @@ Everything runs on your own computer. Nothing is sent anywhere.
 - **Setup.** Agentarium finds the agents on your machine (your own, the project's, installed plugins, folders you add) and builds rooms for the packs you tick. It recognises the Claude Code Game Studios team and keeps its departments.
 - **Rooms, colors, titles.** Add rooms, rename them in two languages, pick colors, move agents, create new agents. English and Turkish built in.
 
+## Characters
+
+The built-in character is a chubby penguin. You can swap the look of the CEO, of all agents at once, or of a single agent (Settings → Characters, or the *Look* menu on an agent's card).
+
+More characters come as packs: any `.js` file in `~/.claude/agentarium/skins/` is loaded when the page starts and can add skins with `registerSkin()` (see `office/web/people.js` for the small API and the penguin as an example). Packs stay on your machine; Agentarium does not ship third-party characters.
+
 ## Install
 
 ```

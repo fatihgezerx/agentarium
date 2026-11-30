@@ -113,7 +113,7 @@ function makeScreen() {
 
 const place = (obj, x, y, z, ry = 0) => { obj.position.set(x, y, z); obj.rotation.y = ry; return obj }
 
-export function buildWorld(scene, lay) {
+export function buildWorld(scene, lay, skinFor = () => 'penguin') {
   const group = new THREE.Group()
   const people = {}
 
@@ -189,7 +189,7 @@ export function buildWorld(scene, lay) {
   for (const seat of Object.values(lay.seats)) {
     const color = seat.key === 'lead' ? '#f97316' : seat.room.color
     const desk = makeDesk(seat.room)
-    const person = makePerson(seat.key, color)
+    const person = makePerson(seat.key, color, skinFor(seat.key))
     desk.group.add(person.root)
     desk.group.position.set(seat.x, 0, seat.z)
     group.add(desk.group)
